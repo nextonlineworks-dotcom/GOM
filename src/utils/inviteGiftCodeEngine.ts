@@ -381,11 +381,11 @@ export function verifyGiftBonusCode(
 
 export function buildWebsiteShareMessage(inviterCode: string): string {
   return [
-    `Join me on ${APP_NAME}!`,
+    `Join me on ${APP_NAME} and get a 1,500 ${REWARD_UNIT} registration bonus!`,
     `App link: ${APK_DOWNLOAD_URL}`,
     '',
-    'How to claim my invitation:',
-    `1. Open the link above, install ${APP_NAME}, and register or sign in.`,
+    'How to claim your bonus & invitation:',
+    `1. Open the link above, install ${APP_NAME}, and register to get your 1,500 ${REWARD_UNIT} registration bonus.`,
     '2. Go to My page and tap Invitation (Gift & Bonus Center).',
     '3. Under Invited by Someone?, paste my inviter code below.',
     '4. Tap Verify Inviter Code, then tap Generate 1-Time Gift Code for Inviter.',
@@ -398,11 +398,11 @@ export function buildWebsiteShareMessage(inviterCode: string): string {
 
 export function buildApkFileShareMessage(inviterCode: string): string {
   return [
-    `Install the attached ${APK_FILE_NAME} file to join me on ${APP_NAME}!`,
+    `Install the attached ${APK_FILE_NAME} file to join me on ${APP_NAME} and get a 1,500 ${REWARD_UNIT} registration bonus!`,
     '',
     'Follow these steps:',
     `1. Install and open the attached ${APK_FILE_NAME} app.`,
-    '2. Register or sign in with your phone number.',
+    `2. Register with your phone number to get your 1,500 ${REWARD_UNIT} registration bonus.`,
     '3. Go to My page and tap Invitation (Gift & Bonus Center).',
     '4. Under Invited by Someone?, paste my inviter code below.',
     '5. Tap Verify Inviter Code, then tap Generate 1-Time Gift Code for Inviter.',
