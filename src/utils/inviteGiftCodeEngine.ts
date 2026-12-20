@@ -9,8 +9,7 @@ export const INVITE_BONUS_AMOUNT = 200;
 export const REWARD_UNIT = 'ETB';
 export const APP_NAME = 'GOM';
 export const APK_FILE_NAME = 'GOM.apk';
-export const APK_DOWNLOAD_URL =
-  'https://ais-pre-ktcvcwuhbrdqml6z4a5r6f-429600460733.europe-west1.run.app';
+export const APK_DOWNLOAD_URL = 'https://gom.nextonlineworks.workers.dev/';
 export const INVITER_PREFIX = 'GOM-INV-';
 export const GIFT_PREFIX = 'GOM-GIFT-';
 const INVITE_CRYPTO_SALT = 'GOM_INVITE_GIFT_HMAC_V1_2026_ETH_9X7K';
@@ -383,9 +382,16 @@ export function verifyGiftBonusCode(
 export function buildWebsiteShareMessage(inviterCode: string): string {
   return [
     `Join me on ${APP_NAME}!`,
-    `Open / download the app: ${APK_DOWNLOAD_URL}`,
+    `App link: ${APK_DOWNLOAD_URL}`,
     '',
-    `Paste my Inviter Code in the Gift / Invitation page so I can earn ${INVITE_BONUS_AMOUNT} ${REWARD_UNIT}:`,
+    'How to claim my invitation:',
+    `1. Open the link above, install ${APP_NAME}, and register or sign in.`,
+    '2. Go to My page and tap Invitation (Gift & Bonus Center).',
+    '3. Under Invited by Someone?, paste my inviter code below.',
+    '4. Tap Verify Inviter Code, then tap Generate 1-Time Gift Code for Inviter.',
+    '5. Tap Send to Inviter (or copy the generated code and send it back to me).',
+    '',
+    'My Inviter Code (tap to copy):',
     `\`${inviterCode}\``,
   ].join('\n');
 }
@@ -394,7 +400,15 @@ export function buildApkFileShareMessage(inviterCode: string): string {
   return [
     `Install the attached ${APK_FILE_NAME} file to join me on ${APP_NAME}!`,
     '',
-    `After signing in, open the Gift / Invitation page and paste my Inviter Code:`,
+    'Follow these steps:',
+    `1. Install and open the attached ${APK_FILE_NAME} app.`,
+    '2. Register or sign in with your phone number.',
+    '3. Go to My page and tap Invitation (Gift & Bonus Center).',
+    '4. Under Invited by Someone?, paste my inviter code below.',
+    '5. Tap Verify Inviter Code, then tap Generate 1-Time Gift Code for Inviter.',
+    '6. Tap Send to Inviter (or copy the generated code and send it back to me).',
+    '',
+    'My Inviter Code (tap to copy):',
     `\`${inviterCode}\``,
   ].join('\n');
 }
@@ -402,8 +416,15 @@ export function buildApkFileShareMessage(inviterCode: string): string {
 export function buildReturnGiftShareMessage(giftCode: string, inviterName: string): string {
   const safeName = sanitizeField(inviterName, 32) || 'friend';
   return [
-    `Hi ${safeName}, I joined ${APP_NAME} using your invitation!`,
-    `Redeem this Gift Bonus Code inside your Gift / Invitation page to receive ${INVITE_BONUS_AMOUNT} ${REWARD_UNIT} (unlocked once you complete your assigned orders):`,
+    `Hi ${safeName}, I installed ${APP_NAME} using your invitation!`,
+    '',
+    `How to claim your ${INVITE_BONUS_AMOUNT} ${REWARD_UNIT} bonus:`,
+    '1. Copy the Gift Bonus Code below.',
+    `2. Open ${APP_NAME}, go to My page, and tap Invitation.`,
+    '3. Paste the code into Gift / Bonus Box and tap Redeem Bonus Code.',
+    '4. Complete your assigned orders to add the bonus to your wallet.',
+    '',
+    'My Gift Bonus Code (tap to copy):',
     `\`${giftCode}\``,
   ].join('\n');
 }
