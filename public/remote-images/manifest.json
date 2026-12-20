@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "directory": "public/remote-images",
+  "generatedAt": "2026-11-27T05:50:56.705Z",
+  "images": [
+    {
+      "name": "bank-cbe",
+      "fileName": "bank-cbe.png",
+      "path": "public/remote-images/bank-cbe.png",
+      "version": 1,
+      "hash": "ca4ad7e64f648d25b03fb1df8083a3c487ead4226bb3d40824940f2e5e57ecaa",
+      "size": 254627,
+      "mimeType": "image/png",
+      "updatedAt": "2026-11-27T05:47:41.618Z"
+    },
+    {
+      "name": "bank-telebirr",
+      "fileName": "bank-telebirr.PNG",
+      "path": "public/remote-images/bank-telebirr.PNG",
+      "version": 1,
+      "hash": "fc41292a3fecbbd1931f95fb41d9b05b40fd657b0d3fb86be49200604547bb79",
+      "size": 29983,
+      "mimeType": "image/png",
+      "updatedAt": "2026-11-27T05:45:38.996Z"
+    },
+    {
+      "name": "logo",
+      "fileName": "logo.png",
+      "path": "public/remote-images/logo.png",
+      "version": 2,
+      "hash": "4c876c10dd0aebf2be2dab25da2df077cd90fb639ab5713ffdb2df31cc3c79d8",
+      "size": 30901,
+      "mimeType": "image/png",
+      "updatedAt": "2026-11-26T08:54:20.759Z"
+    },
+    {
+      "name": "market-airbnb",
+      "fileName": "market-airbnb.svg",
+      "path": "public/remote-images/market-airbnb.svg",
+      "version": 1,
+      "hash": "0e7c8c18a3987bfec6a125e476c8cc22d8dab1e9ef83b55b9e70597d718d3f8e",
+      "size": 621,
+      "mimeType": "image/svg+xml",
+      "updatedAt": "2026-11-26T08:39:41.541Z"
+    },
+    {
+      "name": "market-alibaba",
+      "fileName": "market-alibaba.svg",
+      "path": "public/remote-images/market-alibaba.svg",
+      "version": 3,
+      "hash": "30f0d06eaa35d818554f7f78d3c7fbe3e0213eaada2ff4b94cd1e6b33715f160",
+      "size": 7642,
+      "mimeType": "image/svg+xml",
+      "updatedAt": "2026-11-26T09:31:26.432Z"
+    },
+    {
+      "name": "market-amazon",
+      "fileName": "market-amazon.svg",
+      "path": "public/remote-images/market-amazon.svg",
+      "version": 1,
+      "hash": "597fc5ea149f0b2e204456989a8ec4fbb675310b65b2aa6a27a33e3084a4799b",
+      "size": 537,
+      "mimeType": "image/svg+xml",
+      "updatedAt": "2026-11-26T08:39:41.541Z"
+    },
+    {
+      "name": "market-ebay",
+      "fileName": "market-ebay.svg",
+      "path": "public/remote-images/market-ebay.svg",
+      "version": 1,
+      "hash": "6377e0ba0d1f78b5dc4abe44d885dd5a752248be19d16acfd312be9460e704c0",
+      "size": 398,
+      "mimeType": "image/svg+xml",
+      "updatedAt": "2026-11-26T08:39:41.541Z"
+    },
+    {
+      "name": "market-shopify",
+      "fileName": "market-shopify.svg",
+      "path": "public/remote-images/market-shopify.svg",
+      "version": 1,
+      "hash": "53ed3b6540a0cfb8173156de3d64d2a18cb81444db2e5d8832dfbe32f6f82882",
+      "size": 665,
+      "mimeType": "image/svg+xml",
+      "updatedAt": "2026-11-26T08:39:41.541Z"
+    },
+    {
+      "name": "market-walmart",
+      "fileName": "market-walmart.svg",
+      "path": "public/remote-images/market-walmart.svg",
+      "version": 1,
+      "hash": "b1bd4014cd75a38f00e584d0782a207c61ada325fb8d086f5d81051e03768869",
+      "size": 678,
+      "mimeType": "image/svg+xml",
+      "updatedAt": "2026-11-26T08:39:41.541Z"
+    },
+    {
+      "name": "welcome-banner",
+      "fileName": "welcome-banner.png",
+      "path": "public/remote-images/welcome-banner.png",
+      "version": 1,
+      "hash": "c845abba1f715f8bf5bebe6b47ccf7a420db9813bd10c7f848056d993a2df4f8",
+      "size": 2021060,
+      "mimeType": "image/png",
+      "updatedAt": "2026-11-27T05:35:19.934Z"
+    }
+  ]
+}
