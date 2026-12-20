@@ -1,6 +1,8 @@
 import express from 'express';
 import http from 'http';
+import fs from 'fs';
 import path from 'path';
+import { Readable } from 'stream';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { db, eq, desc, and } from './src/db/index.ts';
@@ -2807,6 +2809,290 @@ app.post('/api/users/:id/white-screen', async (req, res) => {
     res.json({ success: true, user: updatedUser, users: allUsers, whiteScreenLocked: false });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// --- DIRECT WEBSITE APK DOWNLOAD (NO REDIRECT / NO REPO EXPOSURE) ---
+const APK_DOWNLOAD_FILE_NAME = 'GOM.apk';
+const RELEASE_REPO_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const ALLOWED_RELEASE_HOSTS = new Set([
+  'api.github.com',
+  'github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+  'github-releases.githubusercontent.com',
+  'codeload.github.com',
+]);
+
+interface CachedReleaseMeta {
+  fetchedAt: number;
+  versionName: string;
+  sizeBytes: number;
+  assetUrl: string;
+  fileName: string;
+}
+
+let cachedApkReleaseMeta: CachedReleaseMeta | null = null;
+const APK_RELEASE_CACHE_TTL_MS = 5 * 60 * 1000;
+
+function resolveLocalApkPath(): { filePath: string; sizeBytes: number } | null {
+  const candidates: string[] = [];
+  const configuredPath = (process.env.APK_FILE_PATH || '').trim();
+  if (configuredPath) {
+    const resolvedConfigured = path.resolve(configuredPath);
+    if (resolvedConfigured.toLowerCase().endsWith('.apk')) {
+      candidates.push(resolvedConfigured);
+    }
+  }
+  const cwd = process.cwd();
+  candidates.push(
+    path.resolve(cwd, 'public', APK_DOWNLOAD_FILE_NAME),
+    path.resolve(cwd, 'public', 'downloads', APK_DOWNLOAD_FILE_NAME),
+    path.resolve(cwd, 'dist', APK_DOWNLOAD_FILE_NAME)
+  );
+
+  for (const candidate of candidates) {
+    try {
+      const stat = fs.statSync(candidate);
+      if (stat.isFile() && stat.size > 0) {
+        return { filePath: candidate, sizeBytes: stat.size };
+      }
+    } catch {
+      // Candidate not present; continue checking next path
+    }
+  }
+  return null;
+}
+
+function getConfiguredReleaseRepo(): string | null {
+  const raw = (process.env.GITHUB_UPDATE_REPO || process.env.VITE_GITHUB_REPO || '').trim();
+  if (!raw || !RELEASE_REPO_PATTERN.test(raw)) {
+    return null;
+  }
+  return raw;
+}
+
+function assertAllowedHttpsUrl(rawUrl: string): URL {
+  const parsed = new URL(rawUrl);
+  if (parsed.protocol !== 'https:' || !ALLOWED_RELEASE_HOSTS.has(parsed.hostname.toLowerCase())) {
+    throw new Error('Blocked upstream download host.');
+  }
+  return parsed;
+}
+
+async function fetchAllowedHttps(
+  initialUrl: string,
+  headers: Record<string, string>,
+  signal: AbortSignal,
+  maxRedirects = 5
+): Promise<Response> {
+  let currentUrl = assertAllowedHttpsUrl(initialUrl).toString();
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    const response = await fetch(currentUrl, {
+      method: 'GET',
+      headers,
+      redirect: 'manual',
+      signal,
+    });
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('location');
+      if (!location || hop === maxRedirects) {
+        throw new Error('Too many upstream redirects.');
+      }
+      const nextUrl = new URL(location, currentUrl).toString();
+      currentUrl = assertAllowedHttpsUrl(nextUrl).toString();
+      // Drop Authorization header if redirected off api.github.com
+      const nextHost = new URL(currentUrl).hostname.toLowerCase();
+      if (nextHost !== 'api.github.com' && headers.Authorization) {
+        const stripped = { ...headers };
+        delete stripped.Authorization;
+        headers = stripped;
+      }
+      continue;
+    }
+    return response;
+  }
+  throw new Error('Upstream redirect loop.');
+}
+
+async function getLatestRemoteApkMeta(): Promise<CachedReleaseMeta | null> {
+  const repoSlug = getConfiguredReleaseRepo();
+  if (!repoSlug) return null;
+
+  if (cachedApkReleaseMeta && Date.now() - cachedApkReleaseMeta.fetchedAt < APK_RELEASE_CACHE_TTL_MS) {
+    return cachedApkReleaseMeta;
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const headers: Record<string, string> = {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'GOM-Web-Server',
+    };
+    const token = (process.env.GITHUB_TOKEN || '').trim();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const res = await fetchAllowedHttps(
+      `https://api.github.com/repos/${repoSlug}/releases/latest`,
+      headers,
+      controller.signal
+    );
+    if (!res.ok) return null;
+
+    const payload = (await res.json()) as {
+      tag_name?: string;
+      assets?: Array<{
+        name?: string;
+        size?: number;
+        url?: string;
+        browser_download_url?: string;
+      }>;
+    };
+
+    const assets = Array.isArray(payload.assets) ? payload.assets : [];
+    const exactMatch = assets.find((a) => (a.name || '').toLowerCase() === APK_DOWNLOAD_FILE_NAME.toLowerCase());
+    const fallbackApk = assets.find((a) => (a.name || '').toLowerCase().endsWith('.apk'));
+    const chosen = exactMatch || fallbackApk;
+    if (!chosen) return null;
+
+    // Prefer API asset URL when token is configured so private repos work seamlessly
+    const rawAssetUrl = token && chosen.url ? chosen.url : chosen.browser_download_url || chosen.url || '';
+    if (!rawAssetUrl) return null;
+    assertAllowedHttpsUrl(rawAssetUrl);
+
+    const versionRaw = String(payload.tag_name || '').replace(/^[vV]/, '').trim();
+    const meta: CachedReleaseMeta = {
+      fetchedAt: Date.now(),
+      versionName: versionRaw,
+      sizeBytes: Number.isFinite(Number(chosen.size)) ? Number(chosen.size) : 0,
+      assetUrl: rawAssetUrl,
+      fileName: APK_DOWNLOAD_FILE_NAME,
+    };
+    cachedApkReleaseMeta = meta;
+    return meta;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+app.get('/api/app-release', async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+
+  const localApk = resolveLocalApkPath();
+  if (localApk) {
+    return res.json({
+      available: true,
+      fileName: APK_DOWNLOAD_FILE_NAME,
+      sizeBytes: localApk.sizeBytes,
+      versionName: '',
+    });
+  }
+
+  const remoteMeta = await getLatestRemoteApkMeta();
+  if (remoteMeta) {
+    return res.json({
+      available: true,
+      fileName: remoteMeta.fileName,
+      sizeBytes: remoteMeta.sizeBytes,
+      versionName: remoteMeta.versionName,
+    });
+  }
+
+  return res.json({
+    available: false,
+    fileName: APK_DOWNLOAD_FILE_NAME,
+    sizeBytes: 0,
+    versionName: '',
+  });
+});
+
+app.get('/api/download-apk', async (_req, res) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
+
+  // 1. Serve local APK directly if present on the server/public folder
+  const localApk = resolveLocalApkPath();
+  if (localApk) {
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.setHeader('Content-Disposition', `attachment; filename="${APK_DOWNLOAD_FILE_NAME}"`);
+    res.setHeader('Content-Length', String(localApk.sizeBytes));
+    const stream = fs.createReadStream(localApk.filePath);
+    stream.on('error', () => {
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Unable to read the Android APK file.' });
+      } else {
+        res.end();
+      }
+    });
+    stream.pipe(res);
+    return;
+  }
+
+  // 2. Otherwise stream latest release APK through the website server (never redirects)
+  const remoteMeta = await getLatestRemoteApkMeta();
+  if (!remoteMeta) {
+    return res.status(404).json({
+      available: false,
+      error: 'The Android APK is not published on the website yet.',
+    });
+  }
+
+  const controller = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      controller.abort();
+    }
+  });
+
+  try {
+    const token = (process.env.GITHUB_TOKEN || '').trim();
+    const isApiAsset = new URL(remoteMeta.assetUrl).hostname.toLowerCase() === 'api.github.com';
+    const headers: Record<string, string> = {
+      Accept: isApiAsset ? 'application/octet-stream' : 'application/vnd.android.package-archive,*/*',
+      'User-Agent': 'GOM-Web-Server',
+    };
+    if (token && isApiAsset) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const upstream = await fetchAllowedHttps(remoteMeta.assetUrl, headers, controller.signal);
+    if (!upstream.ok || !upstream.body) {
+      return res.status(502).json({
+        error: 'Unable to download the Android APK right now. Please try again shortly.',
+      });
+    }
+
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.setHeader('Content-Disposition', `attachment; filename="${APK_DOWNLOAD_FILE_NAME}"`);
+    const contentLength = upstream.headers.get('content-length');
+    if (contentLength) {
+      res.setHeader('Content-Length', contentLength);
+    } else if (remoteMeta.sizeBytes > 0) {
+      res.setHeader('Content-Length', String(remoteMeta.sizeBytes));
+    }
+
+    const nodeStream = Readable.fromWeb(upstream.body as any);
+    nodeStream.on('error', () => {
+      if (!res.headersSent) {
+        res.status(502).json({ error: 'Download interrupted. Please try again.' });
+      } else {
+        res.end();
+      }
+    });
+    nodeStream.pipe(res);
+  } catch {
+    if (!res.headersSent) {
+      return res.status(502).json({
+        error: 'Unable to download the Android APK right now. Please try again shortly.',
+      });
+    }
+    res.end();
   }
 });
 

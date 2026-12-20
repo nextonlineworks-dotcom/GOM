@@ -9,6 +9,7 @@ import { Transaction } from '../types';
 import { useTranslation, formatUserPhoneId, formatPhoneNumbersInText, maskAccountNumber } from '../utils/translations';
 import { getUserUniqueCode } from '../utils/security';
 import { useAppUpdater } from '../context/UpdateContext';
+import { formatMegabytes, isAndroidNativeApp } from '../utils/appUpdater';
 import { useNotifications } from '../context/NotificationContext';
 import { useRemoteImages } from '../context/RemoteImagesContext';
 import { BankLogoBadge, RemoteIcon } from './RemoteImage';
@@ -52,6 +53,7 @@ import {
   Edit3,
   Plus,
   Download,
+  Smartphone,
   Bell,
   Fingerprint,
   Eye,
@@ -291,8 +293,139 @@ export const MyTab: React.FC<MyTabProps> = ({
   const [notifFeedback, setNotifFeedback] = useState<{ tone: 'success' | 'neutral'; message: string } | null>(null);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [passkeyFeedback, setPasskeyFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
+  const isWebBrowser = !isAndroidNativeApp();
+  const [apkDownloading, setApkDownloading] = useState(false);
+  const [apkDownloadPercent, setApkDownloadPercent] = useState<number | null>(null);
+  const [apkMeta, setApkMeta] = useState<{ available: boolean; versionName: string; sizeBytes: number } | null>(null);
+  const [apkFeedback, setApkFeedback] = useState<{ tone: 'success' | 'error' | 'neutral'; message: string } | null>(null);
   const { getImageEntry: getRemoteImageEntry } = useRemoteImages();
   const [failedAccountBannerUrl, setFailedAccountBannerUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isWebBrowser) return;
+    let active = true;
+    fetch('/api/app-release', { method: 'GET', cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (!ct.includes('application/json')) return null;
+        return (await res.json()) as { available?: boolean; versionName?: string; sizeBytes?: number };
+      })
+      .then((data) => {
+        if (!active || !data) return;
+        setApkMeta({
+          available: Boolean(data.available),
+          versionName: String(data.versionName || ''),
+          sizeBytes: Number(data.sizeBytes) || 0,
+        });
+      })
+      .catch(() => {
+        // Silent metadata prefetch failure
+      });
+    return () => {
+      active = false;
+    };
+  }, [isWebBrowser]);
+
+  const handleDownloadWebsiteApk = async () => {
+    if (apkDownloading) return;
+    setApkDownloading(true);
+    setApkDownloadPercent(null);
+    setApkFeedback({ tone: 'neutral', message: 'Preparing GOM.apk download...' });
+
+    const candidateUrls = ['/api/download-apk', '/GOM.apk'];
+    let lastError = 'The Android APK is not published on the website yet. Please try again later.';
+
+    try {
+      let matchedResponse: Response | null = null;
+      for (const url of candidateUrls) {
+        try {
+          const res = await fetch(url, {
+            method: 'GET',
+            cache: 'no-store',
+          });
+          if (!res.ok) {
+            if (res.status === 502) {
+              lastError = 'Unable to download GOM.apk right now. Please try again shortly.';
+            }
+            continue;
+          }
+          const ct = (res.headers.get('content-type') || '').toLowerCase();
+          if (ct.includes('text/html') || ct.includes('application/json')) {
+            continue;
+          }
+          matchedResponse = res;
+          break;
+        } catch {
+          // Try next same-origin endpoint
+        }
+      }
+
+      if (!matchedResponse) {
+        setApkFeedback({ tone: 'error', message: lastError });
+        return;
+      }
+
+      const contentLengthHeader = matchedResponse.headers.get('content-length');
+      const totalBytes = contentLengthHeader ? Number(contentLengthHeader) : (apkMeta?.sizeBytes || 0);
+      const chunks: Uint8Array[] = [];
+      let receivedBytes = 0;
+
+      if (matchedResponse.body && typeof matchedResponse.body.getReader === 'function') {
+        const reader = matchedResponse.body.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            chunks.push(value);
+            receivedBytes += value.byteLength;
+            if (totalBytes > 0) {
+              setApkDownloadPercent(Math.min(100, Math.round((receivedBytes / totalBytes) * 100)));
+            }
+          }
+        }
+      } else {
+        const buf = new Uint8Array(await matchedResponse.arrayBuffer());
+        chunks.push(buf);
+        receivedBytes = buf.byteLength;
+      }
+
+      const blobParts = chunks.map((chunk) => chunk.slice().buffer as ArrayBuffer);
+      const apkBlob = new Blob(blobParts, { type: 'application/vnd.android.package-archive' });
+      // Verify ZIP/APK header magic bytes ('PK' = 0x50, 0x4b) so an HTML fallback is never saved as an APK
+      const headerBytes = new Uint8Array(await apkBlob.slice(0, 4).arrayBuffer());
+      if (headerBytes.byteLength < 4 || headerBytes[0] !== 0x50 || headerBytes[1] !== 0x4b) {
+        setApkFeedback({
+          tone: 'error',
+          message: 'The Android APK file could not be verified on the website yet. Please try again later.',
+        });
+        return;
+      }
+
+      const blobUrl = URL.createObjectURL(apkBlob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = 'GOM.apk';
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+
+      setApkDownloadPercent(100);
+      setApkFeedback({
+        tone: 'success',
+        message: 'GOM.apk downloaded! Open the downloaded file to install on your Android phone.',
+      });
+    } catch {
+      setApkFeedback({
+        tone: 'error',
+        message: 'Download failed. Please check your connection and try again.',
+      });
+    } finally {
+      setApkDownloading(false);
+    }
+  };
 
   const localT = {
     en: {
@@ -1897,57 +2030,127 @@ export const MyTab: React.FC<MyTabProps> = ({
             )}
           </div>
 
-          {/* Check for Updates - ALL USERS */}
-          <div className="space-y-1.5">
-            <button
-              type="button"
-              onClick={() => void checkManually()}
-              disabled={isCheckingUpdate}
-              className="w-full min-h-[56px] bg-white hover:bg-slate-50 disabled:opacity-75 text-slate-700 border border-slate-200/60 transition-all p-3.5 rounded-2xl flex items-center justify-between text-left shadow-2xs cursor-pointer group"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-[#1C2B2D]/10 text-[#1C2B2D] flex items-center justify-center shrink-0 border border-[#1C2B2D]/10 group-hover:bg-[#1C2B2D] group-hover:text-white transition-colors">
-                  {isCheckingUpdate ? (
-                    <RefreshCw size={14} className="animate-spin" />
-                  ) : (
-                    <Download size={14} />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <span className="text-xs font-black block text-slate-700">
-                    {isCheckingUpdate ? 'Checking for Updates...' : 'Check for Updates'}
-                  </span>
-                  <span className="text-[10px] font-bold text-slate-400 tabular-nums block">
-                    Current version v{currentVersion}
-                  </span>
-                </div>
-              </div>
-              <ChevronRight size={14} className="text-slate-300 group-hover:text-slate-500 transition-colors shrink-0" />
-            </button>
-
-            {manualFeedback && (
-              <div
-                role="status"
-                aria-live="polite"
-                className={`px-3.5 py-2.5 rounded-xl text-[11px] font-bold border flex items-center gap-2 ${
-                  manualFeedback.tone === 'success'
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80'
-                    : manualFeedback.tone === 'error'
-                      ? 'bg-red-50 text-red-700 border-red-200/80'
-                      : 'bg-slate-100 text-slate-600 border-slate-200/80'
-                }`}
+          {/* Direct Website APK Download (Web) / In-App Update Check (Android App) */}
+          {isWebBrowser ? (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => void handleDownloadWebsiteApk()}
+                disabled={apkDownloading}
+                className="w-full min-h-[56px] bg-white hover:bg-emerald-50/60 disabled:opacity-80 text-slate-700 border border-emerald-200/80 transition-all p-3.5 rounded-2xl flex items-center justify-between text-left shadow-2xs cursor-pointer group"
               >
-                {manualFeedback.tone === 'success' ? (
-                  <CheckCircle2 size={13} className="shrink-0 text-emerald-600" />
-                ) : manualFeedback.tone === 'error' ? (
-                  <AlertCircle size={13} className="shrink-0 text-red-500" />
-                ) : (
-                  <Clock size={13} className="shrink-0 text-slate-500" />
-                )}
-                <span>{manualFeedback.message}</span>
-              </div>
-            )}
-          </div>
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#1C2B2D] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:bg-emerald-700 transition-colors">
+                    {apkDownloading ? (
+                      <RefreshCw size={14} className="animate-spin" />
+                    ) : (
+                      <Smartphone size={14} />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-xs font-black block text-slate-800">
+                      {apkDownloading
+                        ? apkDownloadPercent !== null
+                          ? `Downloading GOM.apk (${apkDownloadPercent}%)...`
+                          : 'Downloading GOM.apk...'
+                        : 'Download Android APK'}
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-400 tabular-nums block truncate">
+                      {apkMeta?.available
+                        ? `Direct install · GOM.apk${apkMeta.versionName ? ` · v${apkMeta.versionName}` : ''}${apkMeta.sizeBytes > 0 ? ` (${formatMegabytes(apkMeta.sizeBytes)})` : ''}`
+                        : 'Direct install from website · GOM.apk'}
+                    </span>
+                  </div>
+                </div>
+                <Download size={15} className="text-emerald-700 shrink-0" />
+              </button>
+
+              {apkDownloading && apkDownloadPercent !== null && (
+                <div className="px-1">
+                  <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-600 transition-all duration-150"
+                      style={{ width: `${apkDownloadPercent}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {apkFeedback && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={`px-3.5 py-2.5 rounded-xl text-[11px] font-bold border flex items-center gap-2 ${
+                    apkFeedback.tone === 'success'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80'
+                      : apkFeedback.tone === 'error'
+                        ? 'bg-red-50 text-red-700 border-red-200/80'
+                        : 'bg-slate-100 text-slate-600 border-slate-200/80'
+                  }`}
+                >
+                  {apkFeedback.tone === 'success' ? (
+                    <CheckCircle2 size={13} className="shrink-0 text-emerald-600" />
+                  ) : apkFeedback.tone === 'error' ? (
+                    <AlertCircle size={13} className="shrink-0 text-red-500" />
+                  ) : (
+                    <RefreshCw size={13} className="shrink-0 text-slate-500 animate-spin" />
+                  )}
+                  <span>{apkFeedback.message}</span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => void checkManually()}
+                disabled={isCheckingUpdate}
+                className="w-full min-h-[56px] bg-white hover:bg-slate-50 disabled:opacity-75 text-slate-700 border border-slate-200/60 transition-all p-3.5 rounded-2xl flex items-center justify-between text-left shadow-2xs cursor-pointer group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#1C2B2D]/10 text-[#1C2B2D] flex items-center justify-center shrink-0 border border-[#1C2B2D]/10 group-hover:bg-[#1C2B2D] group-hover:text-white transition-colors">
+                    {isCheckingUpdate ? (
+                      <RefreshCw size={14} className="animate-spin" />
+                    ) : (
+                      <Download size={14} />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-xs font-black block text-slate-700">
+                      {isCheckingUpdate ? 'Checking for Updates...' : 'Check for Updates'}
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-400 tabular-nums block">
+                      Current version v{currentVersion}
+                    </span>
+                  </div>
+                </div>
+                <ChevronRight size={14} className="text-slate-300 group-hover:text-slate-500 transition-colors shrink-0" />
+              </button>
+
+              {manualFeedback && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={`px-3.5 py-2.5 rounded-xl text-[11px] font-bold border flex items-center gap-2 ${
+                    manualFeedback.tone === 'success'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80'
+                      : manualFeedback.tone === 'error'
+                        ? 'bg-red-50 text-red-700 border-red-200/80'
+                        : 'bg-slate-100 text-slate-600 border-slate-200/80'
+                  }`}
+                >
+                  {manualFeedback.tone === 'success' ? (
+                    <CheckCircle2 size={13} className="shrink-0 text-emerald-600" />
+                  ) : manualFeedback.tone === 'error' ? (
+                    <AlertCircle size={13} className="shrink-0 text-red-500" />
+                  ) : (
+                    <Clock size={13} className="shrink-0 text-slate-500" />
+                  )}
+                  <span>{manualFeedback.message}</span>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Secure Sign Out - ALL USERS */}
           <button
