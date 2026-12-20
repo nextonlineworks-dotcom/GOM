@@ -6,15 +6,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { useTranslation } from '../utils/translations';
-import { FixedMaterialLevel, MaterialMode } from '../types';
-import {
-  FIXED_MATERIAL_LEVELS,
-  getFixedLevelConfig,
-  getUserMaterialMode,
-  getUserRequiredOrderCount,
-  isFixedMaterialUser,
-  needsFixedLevelSelection,
-} from '../utils/materialModes';
+import { getUserRequiredOrderCount } from '../utils/materialModes';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Lock, 
@@ -36,9 +28,7 @@ import {
   ShieldCheck,
   TrendingUp,
   Wallet,
-  KeyRound,
-  Layers,
-  Shuffle
+  KeyRound
 } from 'lucide-react';
 
 interface OrdersTabProps {
@@ -100,8 +90,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal }) => 
     transactions, 
     language, 
     formatPrice,
-    redeemOrderCode,
-    selectMaterialMethod 
+    redeemOrderCode
   } = useStateSelectAll();
   const { t } = useTranslation(language);
   const [processingId, setProcessingId] = useState<number | null>(null);
@@ -109,17 +98,6 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal }) => 
   const [selectedOrderForGuide, setSelectedOrderForGuide] = useState<any | null>(null);
   const [successReward, setSuccessReward] = useState(0);
   const [timeLeft, setTimeLeft] = useState<number>(0);
-
-  // Pre-Assigned Material level selection state (used when materialMode === 'fixed' and no level chosen yet)
-  const [pendingFixedLevel, setPendingFixedLevel] = useState<FixedMaterialLevel | null>(null);
-  const [isSelectingLevel, setIsSelectingLevel] = useState(false);
-
-  // Change Plans Modal state (switch between Random Assigned Material and Pre-Assigned Material)
-  const [showChangePlanModal, setShowChangePlanModal] = useState(false);
-  const [planDraftMode, setPlanDraftMode] = useState<MaterialMode>('random');
-  const [planDraftLevel, setPlanDraftLevel] = useState<FixedMaterialLevel>(1);
-  const [isSwitchingPlan, setIsSwitchingPlan] = useState(false);
-  const [planSwitchError, setPlanSwitchError] = useState('');
 
   // Admin Order Code Modal States
   const [showOrderCodeModal, setShowOrderCodeModal] = useState(false);
@@ -172,455 +150,12 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal }) => 
 
   if (!currentUser) return null;
 
-  const awaitingLevelChoice = needsFixedLevelSelection(currentUser);
   const totalRequiredOrders = getUserRequiredOrderCount(currentUser);
   const completedCount = (currentUser.completedOrderIds || []).length;
-  const fixedPlanConfig = isFixedMaterialUser(currentUser) ? getFixedLevelConfig(currentUser.fixedLevel) : undefined;
 
   const hasPendingRecharge = transactions.some(
     t => t.userId === currentUser.id && t.type === 'recharge' && t.status === 'pending'
   );
-
-  const handleConfirmFixedLevel = async (level: FixedMaterialLevel) => {
-    if (isSelectingLevel) return;
-    setIsSelectingLevel(true);
-    try {
-      const res = await selectMaterialMethod('fixed', level);
-      if (res.success && res.rechargeAmount && res.rechargeAmount > 0) {
-        onOpenRechargeModal(res.rechargeAmount);
-      }
-    } finally {
-      setIsSelectingLevel(false);
-    }
-  };
-
-  const currentMaterialMode = getUserMaterialMode(currentUser);
-
-  const openChangePlanModal = () => {
-    setPlanDraftMode(currentMaterialMode);
-    setPlanDraftLevel(currentUser.fixedLevel || pendingFixedLevel || 1);
-    setPlanSwitchError('');
-    setShowChangePlanModal(true);
-  };
-
-  const handleApplyPlanChange = async () => {
-    if (isSwitchingPlan) return;
-    setPlanSwitchError('');
-    setIsSwitchingPlan(true);
-    try {
-      const targetLevel = planDraftMode === 'fixed' ? planDraftLevel : undefined;
-      const res = await selectMaterialMethod(planDraftMode, targetLevel);
-      if (!res.success) {
-        setPlanSwitchError(res.message || 'Could not update your plan.');
-        return;
-      }
-      setShowChangePlanModal(false);
-      if (
-        planDraftMode === 'fixed' &&
-        targetLevel &&
-        completedCount === 0 &&
-        !hasPendingRecharge &&
-        res.rechargeAmount &&
-        res.rechargeAmount > 0 &&
-        (currentMaterialMode !== 'fixed' || currentUser.fixedLevel !== targetLevel)
-      ) {
-        onOpenRechargeModal(res.rechargeAmount);
-      }
-    } catch (err: any) {
-      setPlanSwitchError(err?.message || 'Could not update your plan.');
-    } finally {
-      setIsSwitchingPlan(false);
-    }
-  };
-
-  const renderChangePlansModal = () => {
-    const draftFixedConfig = getFixedLevelConfig(planDraftLevel) || FIXED_MATERIAL_LEVELS[0];
-    const isUnchanged =
-      (planDraftMode === 'random' && currentMaterialMode === 'random') ||
-      (planDraftMode === 'fixed' &&
-        currentMaterialMode === 'fixed' &&
-        currentUser.fixedLevel === planDraftLevel);
-
-    return (
-      <AnimatePresence>
-        {showChangePlanModal && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 backdrop-blur-sm"
-            onClick={() => !isSwitchingPlan && setShowChangePlanModal(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.94, opacity: 0, y: 12 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.94, opacity: 0, y: 12 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-[28px] p-5 max-w-md w-full shadow-2xl border border-slate-200 max-h-[88vh] overflow-y-auto space-y-4"
-            >
-              {/* Modal Header */}
-              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-deep-forest text-amber-300 flex items-center justify-center shrink-0">
-                    <Layers size={18} />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-black text-slate-950 leading-tight">
-                      Change Plans
-                    </h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Switch between Random Assigned and Pre-Assigned Material.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={isSwitchingPlan}
-                  onClick={() => setShowChangePlanModal(false)}
-                  className="p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 cursor-pointer shrink-0 disabled:opacity-50"
-                  aria-label="Close"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-
-              {/* Plan Type Toggle Cards */}
-              <div className="space-y-2.5">
-                {/* Option 1: Random Assigned Material */}
-                <button
-                  type="button"
-                  onClick={() => setPlanDraftMode('random')}
-                  className={`w-full text-left rounded-2xl p-3.5 border-2 transition-all cursor-pointer ${
-                    planDraftMode === 'random'
-                      ? 'bg-emerald-50/70 border-deep-forest shadow-sm'
-                      : 'bg-white border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-start gap-2.5">
-                      <div
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                          planDraftMode === 'random'
-                            ? 'bg-deep-forest text-white'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        <Shuffle size={15} />
-                      </div>
-                      <div>
-                        <p className="text-xs font-black text-slate-950 flex items-center gap-1.5 flex-wrap">
-                          <span>Random Assigned Material</span>
-                          {currentMaterialMode === 'random' && (
-                            <span className="text-[9px] font-black uppercase bg-emerald-100 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded-md">
-                              Current
-                            </span>
-                          )}
-                        </p>
-                        <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
-                          Standard 15-order progressive cycle with dynamic material assignments.
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border-2 mt-0.5 ${
-                        planDraftMode === 'random'
-                          ? 'bg-deep-forest border-deep-forest text-white'
-                          : 'border-slate-300'
-                      }`}
-                    >
-                      {planDraftMode === 'random' && <Check size={11} strokeWidth={3} />}
-                    </span>
-                  </div>
-                </button>
-
-                {/* Option 2: Pre-Assigned Material */}
-                <button
-                  type="button"
-                  onClick={() => setPlanDraftMode('fixed')}
-                  className={`w-full text-left rounded-2xl p-3.5 border-2 transition-all cursor-pointer ${
-                    planDraftMode === 'fixed'
-                      ? 'bg-amber-50/70 border-bronze shadow-sm'
-                      : 'bg-white border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-start gap-2.5">
-                      <div
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                          planDraftMode === 'fixed'
-                            ? 'bg-bronze text-white'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        <Layers size={15} />
-                      </div>
-                      <div>
-                        <p className="text-xs font-black text-slate-950 flex items-center gap-1.5 flex-wrap">
-                          <span>Pre-Assigned Material</span>
-                          {currentMaterialMode === 'fixed' && (
-                            <span className="text-[9px] font-black uppercase bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded-md">
-                              Current
-                            </span>
-                          )}
-                        </p>
-                        <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
-                          5 pre-assigned levels starting from {formatPrice(1600)} with outcomes over {formatPrice(45000)}.
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border-2 mt-0.5 ${
-                        planDraftMode === 'fixed'
-                          ? 'bg-bronze border-bronze text-white'
-                          : 'border-slate-300'
-                      }`}
-                    >
-                      {planDraftMode === 'fixed' && <Check size={11} strokeWidth={3} />}
-                    </span>
-                  </div>
-                </button>
-              </div>
-
-              {/* Pre-Assigned Material Level Picker */}
-              {planDraftMode === 'fixed' && (
-                <div className="space-y-2 pt-1">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                    Select Pre-Assigned Level
-                  </p>
-                  <div className="space-y-2">
-                    {FIXED_MATERIAL_LEVELS.map((lvl) => {
-                      const isPicked = planDraftLevel === lvl.level;
-                      const isActiveLvl =
-                        currentMaterialMode === 'fixed' && currentUser.fixedLevel === lvl.level;
-                      return (
-                        <button
-                          key={lvl.level}
-                          type="button"
-                          onClick={() => setPlanDraftLevel(lvl.level)}
-                          className={`w-full text-left rounded-xl p-3 border-2 transition-all cursor-pointer ${
-                            isPicked
-                              ? 'bg-amber-50/80 border-bronze shadow-xs'
-                              : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className={`w-6 h-6 rounded-lg text-[11px] font-black flex items-center justify-center shrink-0 tabular-nums ${
-                                  isPicked
-                                    ? 'bg-bronze text-white'
-                                    : 'bg-deep-forest text-white'
-                                }`}
-                              >
-                                {lvl.level}
-                              </span>
-                              <div className="min-w-0">
-                                <p className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                                  <span>{lvl.title}</span>
-                                  {isActiveLvl && (
-                                    <span className="text-[9px] font-bold uppercase text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">
-                                      Active
-                                    </span>
-                                  )}
-                                </p>
-                                <p className="text-[10px] font-semibold text-slate-500 tabular-nums">
-                                  Recharge {formatPrice(lvl.rechargeAmount)} · {lvl.orderCount} orders
-                                </p>
-                              </div>
-                            </div>
-                            <div className="text-right shrink-0">
-                              <span className="block text-[9px] font-bold uppercase text-slate-400">
-                                Outcome
-                              </span>
-                              <span className="text-[11px] font-black text-emerald-700 tabular-nums">
-                                Over {formatPrice(lvl.minTargetEarnings)}
-                              </span>
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {completedCount > 0 && !isUnchanged && (
-                <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-900 font-medium flex items-start gap-2">
-                  <Info size={14} className="text-amber-700 shrink-0 mt-0.5" />
-                  <span>Switching updates your active plan immediately.</span>
-                </div>
-              )}
-
-              {planSwitchError && (
-                <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-xl p-2.5 text-xs font-bold flex items-center gap-1.5">
-                  <AlertTriangle size={14} className="shrink-0" />
-                  <span>{planSwitchError}</span>
-                </div>
-              )}
-
-              {/* Actions */}
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={isSwitchingPlan}
-                  onClick={() => setShowChangePlanModal(false)}
-                  className="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={isSwitchingPlan || isUnchanged}
-                  onClick={handleApplyPlanChange}
-                  className={`flex-1 py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
-                    isSwitchingPlan || isUnchanged
-                      ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                      : planDraftMode === 'fixed'
-                      ? 'bg-bronze hover:bg-bronze-hover text-white shadow-md cursor-pointer'
-                      : 'bg-deep-forest hover:bg-emerald-950 text-white shadow-md cursor-pointer'
-                  }`}
-                >
-                  {isSwitchingPlan ? (
-                    <>
-                      <RefreshCw size={13} className="animate-spin" />
-                      <span>Switching...</span>
-                    </>
-                  ) : isUnchanged ? (
-                    <span>Current Plan Active</span>
-                  ) : planDraftMode === 'fixed' ? (
-                    <span>Switch to {draftFixedConfig.title}</span>
-                  ) : (
-                    <span>Switch to Random Plan</span>
-                  )}
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-    );
-  };
-
-  if (awaitingLevelChoice) {
-    const pickedConfig = pendingFixedLevel ? getFixedLevelConfig(pendingFixedLevel) : undefined;
-    return (
-      <div className="flex-1 flex flex-col p-5 space-y-5 bg-alabaster">
-        {/* HEADER */}
-        <div className="border-b border-slate-200/80 pb-3 flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-lg font-extrabold text-slate-950 uppercase tracking-tight">
-              Pre-Assigned Material Levels
-            </h2>
-            <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-              Choose a level below, recharge its pre-assigned amount, complete all orders for that level, and withdraw your earnings.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={openChangePlanModal}
-            className="shrink-0 bg-deep-forest hover:bg-emerald-950 text-amber-300 font-bold text-[10px] uppercase tracking-wider px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition-all cursor-pointer min-h-[36px]"
-          >
-            <Layers size={12} />
-            <span>Change Plans</span>
-          </button>
-        </div>
-
-        {/* 5 LEVEL CARDS */}
-        <div className="space-y-3">
-          {FIXED_MATERIAL_LEVELS.map((lvl) => {
-            const isSelected = pendingFixedLevel === lvl.level;
-            return (
-              <button
-                key={lvl.level}
-                type="button"
-                onClick={() => setPendingFixedLevel(lvl.level)}
-                className={`w-full text-left rounded-2xl p-4 transition-all cursor-pointer border-2 min-h-[44px] ${
-                  isSelected
-                    ? 'bg-amber-50/70 border-bronze shadow-md'
-                    : 'bg-white border-slate-200 hover:border-slate-300 shadow-2xs'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className={`w-7 h-7 rounded-xl text-xs font-black flex items-center justify-center tabular-nums ${
-                        isSelected
-                          ? 'bg-bronze text-white'
-                          : 'bg-deep-forest text-white'
-                      }`}
-                    >
-                      {lvl.level}
-                    </span>
-                    <div>
-                      <span className="block text-sm font-black text-slate-900 leading-tight">
-                        {lvl.title}
-                      </span>
-                      <span className="block text-[10px] font-semibold text-slate-500 mt-0.5">
-                        {lvl.orderCount} sequential orders · Withdraw after {lvl.orderCount}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="block text-[9px] font-bold uppercase text-slate-400">
-                      Potential
-                    </span>
-                    <span className="text-xs font-black text-emerald-700 tabular-nums">
-                      Over {formatPrice(lvl.minTargetEarnings)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-200/70 text-xs">
-                  <div>
-                    <span className="block text-[9px] font-bold uppercase text-slate-400">
-                      Required Recharge
-                    </span>
-                    <span className="font-black text-slate-900 tabular-nums">
-                      {formatPrice(lvl.rechargeAmount)}
-                    </span>
-                  </div>
-                  <div className="text-right">
-                    <span className="block text-[9px] font-bold uppercase text-slate-400">
-                      Total Orders
-                    </span>
-                    <span className="font-black text-slate-900 tabular-nums">
-                      {lvl.orderCount} Orders
-                    </span>
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* CONFIRM & RECHARGE CTA */}
-        <div className="pt-1 pb-2">
-          <button
-            type="button"
-            disabled={!pickedConfig || isSelectingLevel}
-            onClick={() => pickedConfig && handleConfirmFixedLevel(pickedConfig.level)}
-            className={`w-full min-h-[48px] py-3.5 px-4 rounded-xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
-              pickedConfig && !isSelectingLevel
-                ? 'bg-bronze hover:bg-bronze-hover active:scale-[0.99] text-white shadow-md cursor-pointer'
-                : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-            }`}
-          >
-            {isSelectingLevel ? (
-              <span>Preparing {pickedConfig?.title}...</span>
-            ) : pickedConfig ? (
-              <>
-                <ArrowUpRight size={15} />
-                <span>
-                  Start {pickedConfig.title} &amp; Recharge {formatPrice(pickedConfig.rechargeAmount)}
-                </span>
-              </>
-            ) : (
-              <span>Select a Level Above to Continue</span>
-            )}
-          </button>
-        </div>
-        {renderChangePlansModal()}
-      </div>
-    );
-  }
 
   const handleAddToCart = (orderId: number) => {
     addToCart(orderId);
@@ -715,85 +250,42 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal }) => 
     <div className="flex-1 flex flex-col p-5 space-y-5 bg-alabaster">
       
       {/* HEADER BAR */}
-      <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-slate-100 pb-3">
-        <div className="min-w-0">
+      <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
           <h2 className="text-lg font-extrabold text-slate-950 uppercase tracking-tight">
             {t('orderTasks')}
           </h2>
           <p className="text-[11px] text-slate-500 italic">
-            {fixedPlanConfig
-              ? `Pre-Assigned Material · ${fixedPlanConfig.title} (${completedCount}/${totalRequiredOrders} Orders)`
-              : t('complete15Sequential')}
+            {t('complete15Sequential')}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Change Plans button to switch between Random Assigned Material and Pre-Assigned Material */}
-          <button
-            type="button"
-            onClick={openChangePlanModal}
-            className="bg-deep-forest hover:bg-emerald-950 active:scale-95 text-amber-300 font-bold text-[9px] uppercase tracking-wider px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs border border-deep-forest min-h-[30px]"
-          >
-            <Layers size={11} />
-            <span>Change Plans</span>
-          </button>
-
-          {/* Reset button to clear cycle for continuous testing & Admin Code Activation via double-tap */}
-          <button
-            onClick={handleResetCycleClick}
-            onDoubleClick={(e) => {
-              e.preventDefault();
-              openCodeActivationModal();
-            }}
-            className={`font-bold text-[9px] uppercase tracking-wider px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs min-h-[30px] ${
-              currentUser && completedCount >= totalRequiredOrders
-                ? 'bg-bronze hover:bg-bronze-hover text-white border-bronze animate-pulse' 
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
-            }`}
-            title={
-              currentUser && completedCount >= totalRequiredOrders 
-                ? "Reset task cycle to start over with brand new materials (or double-tap to enter code)" 
-                : `Complete all ${totalRequiredOrders} tasks to reset cycle. Double-tap to activate Admin Order Code.`
-            }
-          >
-            {currentUser && completedCount >= totalRequiredOrders ? (
-              <RefreshCw size={10} className="animate-spin" style={{ animationDuration: '3s' }} />
-            ) : (
-              <KeyRound size={11} className="text-blue-600" />
-            )} 
-            {t('resetCycle')}
-          </button>
-        </div>
+        {/* Reset button to clear cycle for continuous testing & Admin Code Activation via double-tap */}
+        <button
+          onClick={handleResetCycleClick}
+          onDoubleClick={(e) => {
+            e.preventDefault();
+            openCodeActivationModal();
+          }}
+          className={`font-bold text-[9px] uppercase tracking-wider px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs min-h-[30px] ${
+            currentUser && completedCount >= totalRequiredOrders
+              ? 'bg-bronze hover:bg-bronze-hover text-white border-bronze animate-pulse' 
+              : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
+          }`}
+          title={
+            currentUser && completedCount >= totalRequiredOrders 
+              ? "Reset task cycle to start over with brand new materials (or double-tap to enter code)" 
+              : `Complete all ${totalRequiredOrders} tasks to reset cycle. Double-tap to activate Admin Order Code.`
+          }
+        >
+          {currentUser && completedCount >= totalRequiredOrders ? (
+            <RefreshCw size={10} className="animate-spin" style={{ animationDuration: '3s' }} />
+          ) : (
+            <KeyRound size={11} className="text-blue-600" />
+          )} 
+          {t('resetCycle')}
+        </button>
       </div>
-
-      {/* PRE-ASSIGNED MATERIAL ACTIVE PLAN STRIP */}
-      {fixedPlanConfig && (
-        <div className="bg-deep-forest text-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-wider text-amber-400">
-              Pre-Assigned Material · {fixedPlanConfig.title}
-            </p>
-            <p className="text-xs font-bold text-slate-100 mt-0.5 tabular-nums">
-              {completedCount}/{fixedPlanConfig.orderCount} Orders · Target over {formatPrice(fixedPlanConfig.minTargetEarnings)}
-            </p>
-          </div>
-          <div className="text-right shrink-0 flex flex-col items-end gap-1">
-            <div>
-              <span className="block text-[9px] font-bold uppercase text-slate-300">Pre-Assigned Recharge</span>
-              <span className="text-xs font-black text-amber-300 tabular-nums">
-                {formatPrice(fixedPlanConfig.rechargeAmount)}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={openChangePlanModal}
-              className="text-[10px] font-bold text-amber-300 hover:text-amber-200 underline underline-offset-2 cursor-pointer"
-            >
-              Change Plan
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* COOLDOWN HEADER BANNER */}
       {timeLeft > 0 && (
@@ -1642,8 +1134,6 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal }) => 
           </div>
         )}
       </AnimatePresence>
-
-      {renderChangePlansModal()}
 
     </div>
   );

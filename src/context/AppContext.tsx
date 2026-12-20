@@ -33,12 +33,8 @@ import {
 import { Language } from '../utils/translations';
 import { secureStorage, generateVerificationCode, verifyVerificationCode, generateSignedUnlockCode, verifySignedUnlockCode } from '../utils/crypto';
 import {
-  getFixedLevelConfig,
-  isFixedMaterialUser,
-  needsFixedLevelSelection,
   getUserRequiredOrderCount,
   getUserMinWithdrawETB,
-  getSimulatedFixedCostAndBalance
 } from '../utils/materialModes';
 import {
   activateDevicePasskeyOnDevice,
@@ -1815,12 +1811,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
 
-    // Wait until a newly registered user chooses their material method (and level if Fixed) before locking order costs
-    if (currentUser.onboardingCompleted === false || needsFixedLevelSelection(currentUser)) {
-      setOrders([]);
-      return;
-    }
-
     // Stable seed based on currentUser id
     let userSeed = 0;
     const userIdStr = currentUser.id || '';
@@ -1830,23 +1820,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     userSeed = Math.abs(userSeed);
 
-    const fixedModeActive = isFixedMaterialUser(currentUser);
-    const fixedLevelCfg = fixedModeActive ? getFixedLevelConfig(currentUser.fixedLevel) : undefined;
-    const activeProductCosts = fixedLevelCfg
-      ? productCosts.slice(0, fixedLevelCfg.orderCount)
-      : productCosts;
-
-    const simulation = fixedLevelCfg
-      ? getSimulatedFixedCostAndBalance(
-          fixedLevelCfg.level,
-          currentUser.walletBalance || 1500,
-          currentUser.lockedOrderCosts
-        )
-      : getSimulatedCostAndBalanceForUser(
-          currentUser.id,
-          productCosts,
-          currentUser.lockedOrderCosts
-        );
+    const activeProductCosts = productCosts;
+    const simulation = getSimulatedCostAndBalanceForUser(
+      currentUser.id,
+      productCosts,
+      currentUser.lockedOrderCosts
+    );
 
     const { simulatedCosts, simulatedRewards } = simulation;
 
@@ -1875,9 +1854,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const r2 = (n: number) => Math.round(n * 100) / 100;
       const rechargesMap: { [key: number]: number } = { 1: 50, 4: 399, 8: 2497, 12: 10832, 15: 26600 };
-      const isRechargeOrder = fixedLevelCfg
-        ? orderId === 1
-        : rechargesMap[orderId] !== undefined;
+      const isRechargeOrder = rechargesMap[orderId] !== undefined;
 
       // Use locked cost if order was already generated, or generate ONCE when it becomes active
       let lockedObj = (newlyLockedCosts && newlyLockedCosts[orderId]) || existingLockedCosts[orderId];
@@ -1885,9 +1862,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!lockedObj && (status === 'available' || status === 'in_cart')) {
         // Order generated for the FIRST time! Calculate material cost & reward once and lock them.
         const walletBefore = currentUser.walletBalance;
-        const requiredRecharge = fixedLevelCfg
-          ? (orderId === 1 ? fixedLevelCfg.rechargeAmount : 0)
-          : (isRechargeOrder ? rechargesMap[orderId] : 0);
+        const requiredRecharge = isRechargeOrder ? rechargesMap[orderId] : 0;
 
         let cost = 0;
         if (isRechargeOrder) {
@@ -1896,20 +1871,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           cost = r2(Math.max(10, walletBefore - 3.50));
         }
 
-        let reward = 0;
-        if (fixedLevelCfg) {
-          reward = fixedLevelCfg.orderRewards[orderId - 1] || 10000;
-        } else {
-          const baseTargetRewards: { [key: number]: number } = {
-            1: 280, 2: 320, 3: 405, 4: 520, 5: 1150, 6: 2100, 7: 6478,
-            8: 8200, 9: 9500, 10: 11000, 11: 13465, 12: 22000, 13: 30000,
-            14: 38865, 15: 50000
-          };
-          const prevReward = orderId > 1 ? (simulatedRewards as any)?.[orderId - 1] || 0 : 0;
-          reward = baseTargetRewards[orderId] || r2(cost * 0.35);
-          if (reward <= prevReward) {
-            reward = r2(prevReward + 50);
-          }
+        const baseTargetRewards: { [key: number]: number } = {
+          1: 280, 2: 320, 3: 405, 4: 520, 5: 1150, 6: 2100, 7: 6478,
+          8: 8200, 9: 9500, 10: 11000, 11: 13465, 12: 22000, 13: 30000,
+          14: 38865, 15: 50000
+        };
+        const prevReward = orderId > 1 ? (simulatedRewards as any)?.[orderId - 1] || 0 : 0;
+        let reward = baseTargetRewards[orderId] || r2(cost * 0.35);
+        if (reward <= prevReward) {
+          reward = r2(prevReward + 50);
         }
 
         lockedObj = {
@@ -1924,18 +1894,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           newlyLockedCosts = { ...existingLockedCosts };
         }
         newlyLockedCosts[orderId] = lockedObj;
-      } else if (lockedObj && fixedLevelCfg && (status === 'available' || status === 'in_cart')) {
-        const expectedFixedReward = fixedLevelCfg.orderRewards[orderId - 1];
-        if (expectedFixedReward && lockedObj.reward !== expectedFixedReward) {
-          lockedObj = {
-            ...lockedObj,
-            reward: expectedFixedReward,
-          };
-          if (!newlyLockedCosts) {
-            newlyLockedCosts = { ...existingLockedCosts };
-          }
-          newlyLockedCosts[orderId] = lockedObj;
-        }
       }
 
       const cost = lockedObj ? lockedObj.materialCost : (simulatedCosts[orderId] || rawProd.baseCost);
@@ -2297,7 +2255,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       referralEarnings: 0,
       username: username?.trim() || undefined,
       cycleProductOverrides: overrides,
-      onboardingCompleted: false,
+      onboardingCompleted: true,
+      materialMode: 'random',
       deviceId: ((isDeviceAdmin || isBoundToAdmin) && !isSamePhone(trimmedPhone, '0926193920') && !isSamePhone(trimmedPhone, '0951560276'))
         ? `DEV-ACC-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`
         : currentDeviceId
@@ -3575,33 +3534,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const selectMaterialMethod = async (
-    mode: MaterialMode,
-    fixedLevel?: FixedMaterialLevel
+    _mode: MaterialMode,
+    _fixedLevel?: FixedMaterialLevel
   ): Promise<{ success: boolean; message: string; rechargeAmount?: number }> => {
     if (!currentUser) return { success: false, message: 'Not logged in.' };
-
-    let rechargeAmount = 0;
-    let levelToSave: FixedMaterialLevel | undefined = undefined;
-
-    if (mode === 'fixed' && fixedLevel !== undefined) {
-      const cfg = getFixedLevelConfig(fixedLevel);
-      if (!cfg) {
-        return { success: false, message: 'Please choose a valid Pre-Assigned Material level (Level 1 to Level 5).' };
-      }
-      levelToSave = cfg.level;
-      rechargeAmount = cfg.rechargeAmount;
-    }
 
     const updatedUser: User = {
       ...currentUser,
       onboardingCompleted: true,
-      materialMode: mode,
-      fixedLevel: levelToSave,
+      materialMode: 'random',
       lockedOrderCosts: {},
     };
-    if (mode === 'random' || levelToSave === undefined) {
-      delete updatedUser.fixedLevel;
-    }
+    delete updatedUser.fixedLevel;
 
     const updatedUsers = users.map(u => u.id === currentUser.id ? updatedUser : u);
     setUsers(updatedUsers);
@@ -3615,38 +3559,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updatedUser)
       });
-      await logAudit(
-        currentUser.id,
-        currentUser.phoneNumber,
-        'SELECT_MATERIAL_METHOD',
-        mode === 'fixed'
-          ? (levelToSave
-              ? `Selected Pre-Assigned Material — Level ${levelToSave} (Recharge ${rechargeAmount.toLocaleString()} ETB).`
-              : 'Selected Pre-Assigned Material method (level to be chosen in Orders).')
-          : 'Selected Random Assigned Material (Standard 15-order system).'
-      );
     } catch (err) {
       console.warn('[selectMaterialMethod] Offline fallback active:', err);
     }
 
     return {
       success: true,
-      message: mode === 'fixed'
-        ? (levelToSave ? `Pre-Assigned Material Level ${levelToSave} selected.` : 'Pre-Assigned Material selected. Open Orders to choose your level.')
-        : 'Random Assigned Material selected.',
-      rechargeAmount,
+      message: 'Standard 15-order system active.',
+      rechargeAmount: 0,
     };
   };
 
   const withdraw = async (amount: number, bankName: string, accNo: string, accName?: string) => {
     if (!currentUser) return { success: false, message: 'Not logged in.' };
-
-    if (needsFixedLevelSelection(currentUser)) {
-      return {
-        success: false,
-        message: 'Please open Orders, choose a Pre-Assigned Material level, and complete all orders in that level before withdrawing.'
-      };
-    }
 
     const requiredOrderCount = getUserRequiredOrderCount(currentUser);
     const completedCount = currentUser.completedOrderIds ? currentUser.completedOrderIds.length : 0;
@@ -4941,13 +4866,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
 
           const existingLocked = currentUser.lockedOrderCosts || {};
-          const { simulatedCosts, simulatedRewards, simulatedBalances } = isFixedMaterialUser(currentUser) && currentUser.fixedLevel
-            ? getSimulatedFixedCostAndBalance(currentUser.fixedLevel, currentUser.walletBalance || 1500, existingLocked)
-            : getSimulatedCostAndBalanceForUser(
-                currentUser.id,
-                productCosts,
-                existingLocked
-              );
+          const { simulatedCosts, simulatedRewards, simulatedBalances } = getSimulatedCostAndBalanceForUser(
+            currentUser.id,
+            productCosts,
+            existingLocked
+          );
 
           const r2 = (n: number) => Math.round(n * 100) / 100;
           const oldBalance = Number(currentUser.walletBalance) || 0;

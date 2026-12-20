@@ -87,15 +87,13 @@ export const InviteGiftSection: React.FC = () => {
     return generateInviterCode({
       name: displayName,
       phone: userPhone,
-      rank: currentUser?.materialMode === 'fixed' ? `L${currentUser.fixedLevel || 1}` : 'STD',
+      rank: 'STD',
       copyCount: inviteState.inviterCodeCopyCount,
     });
   }, [
     isRegisteredUser,
     displayName,
     userPhone,
-    currentUser?.materialMode,
-    currentUser?.fixedLevel,
     inviteState.inviterCodeCopyCount,
   ]);
 

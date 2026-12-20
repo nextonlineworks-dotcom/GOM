@@ -14,13 +14,12 @@ import LanguageSelector from './components/LanguageSelector';
 import CurrencySelector from './components/CurrencySelector';
 import { MobileFrame } from './components/MobileFrame';
 import { AuthScreens } from './components/AuthScreens';
-import { WelcomeOnboarding } from './components/WelcomeOnboarding';
 import { HomeTab } from './components/HomeTab';
 import { OrdersTab } from './components/OrdersTab';
 import { MyTab } from './components/MyTab';
 import { AdminConsole } from './components/AdminConsole';
 import { BankLogoBadge, RemoteIcon } from './components/RemoteImage';
-import { getUserMinWithdrawETB, getUserRequiredOrderCount, isFixedMaterialUser, needsFixedLevelSelection } from './utils/materialModes';
+import { getUserMinWithdrawETB, getUserRequiredOrderCount } from './utils/materialModes';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Home as HomeIcon, 
@@ -1322,16 +1321,6 @@ function AppContent() {
     return <AuthScreens />;
   }
 
-  if (currentUser.onboardingCompleted === false && !isAdminAccount) {
-    return (
-      <WelcomeOnboarding
-        onComplete={() => {
-          setActiveTab('home');
-        }}
-      />
-    );
-  }
-
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-slate-50">
       
@@ -2497,10 +2486,8 @@ function AppContent() {
 
                     {(() => {
                       const completedCount = currentUser?.completedOrderIds ? currentUser.completedOrderIds.length : 0;
-                      const awaitingFixedLevel = needsFixedLevelSelection(currentUser);
                       const requiredOrders = getUserRequiredOrderCount(currentUser);
-                      const isLocked = awaitingFixedLevel || completedCount < requiredOrders;
-                      const isFixedPlan = isFixedMaterialUser(currentUser);
+                      const isLocked = completedCount < requiredOrders;
 
                       // Daily, min, and single-order limit calculation
                       const isTelebirr = withdrawBank.toLowerCase().includes('telebirr') || Boolean(currentUser?.withdrawalBank && currentUser.withdrawalBank.toLowerCase().includes('telebirr'));
@@ -2542,11 +2529,7 @@ function AppContent() {
                             <div className="bg-amber-50 border border-amber-200/60 rounded-2xl p-3 text-[10px] text-amber-800 leading-relaxed space-y-1">
                               <span className="font-black text-amber-900 block uppercase tracking-wider text-[9px]">⚠️ {t('withdrawalLocked')}</span>
                               <p>
-                                {awaitingFixedLevel
-                                  ? 'Go to Orders to choose your Pre-Assigned Material level and complete all orders in that level before withdrawing.'
-                                  : isFixedPlan
-                                    ? `Complete all ${requiredOrders} Pre-Assigned Material orders to unlock withdrawal. Progress: ${completedCount}/${requiredOrders} orders completed.`
-                                    : t('withdrawalLockedDesc', { completedCount })}
+                                {t('withdrawalLockedDesc', { completedCount })}
                               </p>
                             </div>
                           )}
@@ -2844,11 +2827,7 @@ function AppContent() {
                             }`}
                           >
                             {isLocked 
-                              ? (awaitingFixedLevel
-                                  ? 'Select a Pre-Assigned Level in Orders First'
-                                  : isFixedPlan
-                                    ? `Complete ${completedCount}/${requiredOrders} Orders to Withdraw`
-                                    : t('complete10TasksToWithdraw', { completedCount }))
+                              ? t('complete10TasksToWithdraw', { completedCount })
                               : belowMin
                                 ? (isTelebirr ? (t('telebirrMinRule') || `Minimum is ${formatPrice(minWithdrawETB)}`) : `Minimum is ${formatPrice(minWithdrawETB)}`)
                                 : exceedsSingleOrder
