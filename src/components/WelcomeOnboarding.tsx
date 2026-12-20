@@ -185,7 +185,7 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({ onComplete
               </div>
             </button>
 
-            {/* OPTION 2: FIXED MATERIAL */}
+            {/* OPTION 2: PRE-ASSIGNED MATERIAL */}
             <button
               type="button"
               role="radio"
@@ -213,10 +213,10 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({ onComplete
                   </div>
                   <div className="min-w-0">
                     <p className="text-[15px] font-bold text-slate-900 leading-snug">
-                      Fixed Material
+                      Pre-Assigned Material
                     </p>
                     <p className="text-xs text-slate-600 leading-relaxed mt-1">
-                      Pick from 5 fixed recharge plans in Orders, finish that level&apos;s orders, and withdraw.
+                      Pick from 5 pre-assigned recharge plans in Orders, finish that level&apos;s orders, and withdraw.
                     </p>
                   </div>
                 </div>
@@ -233,7 +233,7 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({ onComplete
               </div>
 
               <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center gap-2 text-xs text-slate-500 font-medium">
-                <span className="font-semibold text-slate-800 tabular-nums">5 Fixed Levels</span>
+                <span className="font-semibold text-slate-800 tabular-nums">5 Pre-Assigned Levels</span>
                 <span aria-hidden="true">·</span>
                 <span className="font-semibold text-bronze">Pick Level in Orders</span>
               </div>
@@ -281,7 +281,7 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({ onComplete
                 <div>
                   <p className="font-bold text-slate-900">1. Choose your working method</p>
                   <p className="mt-0.5">
-                    Start with Randomly Assigned Material or choose Fixed Material and select your preferred plan in the Orders tab.
+                    Start with Randomly Assigned Material or choose Pre-Assigned Material and select your preferred plan in the Orders tab.
                   </p>
                 </div>
                 <div>
@@ -319,7 +319,7 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({ onComplete
         {selectedMode && (
           <p className="text-[11px] font-medium text-slate-500 text-center mb-2 truncate">
             {selectedMode === 'fixed'
-              ? 'Next: choose one of the 5 Fixed Material levels in Orders'
+              ? 'Next: choose one of the 5 Pre-Assigned Material levels in Orders'
               : 'Next: begin Order 1 of 15 in your progressive cycle'}
           </p>
         )}
@@ -347,7 +347,7 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({ onComplete
             </>
           ) : selectedMode === 'fixed' ? (
             <>
-              <span className="truncate">Continue with Fixed Material</span>
+              <span className="truncate">Continue with Pre-Assigned Material</span>
               <ArrowRight size={16} className="shrink-0" />
             </>
           ) : (

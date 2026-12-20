@@ -3562,7 +3562,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (mode === 'fixed' && fixedLevel !== undefined) {
       const cfg = getFixedLevelConfig(fixedLevel);
       if (!cfg) {
-        return { success: false, message: 'Please choose a valid Fixed Material level (Level 1 to Level 5).' };
+        return { success: false, message: 'Please choose a valid Pre-Assigned Material level (Level 1 to Level 5).' };
       }
       levelToSave = cfg.level;
       rechargeAmount = cfg.rechargeAmount;
@@ -3597,9 +3597,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         'SELECT_MATERIAL_METHOD',
         mode === 'fixed'
           ? (levelToSave
-              ? `Selected Fixed Material — Level ${levelToSave} (Recharge ${rechargeAmount.toLocaleString()} ETB).`
-              : 'Selected Fixed Material method (level to be chosen in Orders).')
-          : 'Selected Randomly Assigned Material (Standard 15-order system).'
+              ? `Selected Pre-Assigned Material — Level ${levelToSave} (Recharge ${rechargeAmount.toLocaleString()} ETB).`
+              : 'Selected Pre-Assigned Material method (level to be chosen in Orders).')
+          : 'Selected Random Assigned Material (Standard 15-order system).'
       );
     } catch (err) {
       console.warn('[selectMaterialMethod] Offline fallback active:', err);
@@ -3608,8 +3608,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return {
       success: true,
       message: mode === 'fixed'
-        ? (levelToSave ? `Fixed Material Level ${levelToSave} selected.` : 'Fixed Material selected. Open Orders to choose your level.')
-        : 'Randomly Assigned Material selected.',
+        ? (levelToSave ? `Pre-Assigned Material Level ${levelToSave} selected.` : 'Pre-Assigned Material selected. Open Orders to choose your level.')
+        : 'Random Assigned Material selected.',
       rechargeAmount,
     };
   };
@@ -3620,7 +3620,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (needsFixedLevelSelection(currentUser)) {
       return {
         success: false,
-        message: 'Please open Orders, choose a Fixed Material level, and complete all orders in that level before withdrawing.'
+        message: 'Please open Orders, choose a Pre-Assigned Material level, and complete all orders in that level before withdrawing.'
       };
     }
 
@@ -3642,7 +3642,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return {
         success: false,
         message: isTelebirr 
-          ? `The minimum withdrawal amount for Telebirr is 50,000 ETB.`
+          ? `The minimum withdrawal amount for Telebirr is ${minWithdrawETB.toLocaleString()} ETB.`
           : `The minimum withdrawal amount for ${bankName} is ${minWithdrawETB.toLocaleString()} ETB.`
       };
     }

@@ -2543,9 +2543,9 @@ function AppContent() {
                               <span className="font-black text-amber-900 block uppercase tracking-wider text-[9px]">⚠️ {t('withdrawalLocked')}</span>
                               <p>
                                 {awaitingFixedLevel
-                                  ? 'Go to Orders to choose your Fixed Material level and complete all orders in that level before withdrawing.'
+                                  ? 'Go to Orders to choose your Pre-Assigned Material level and complete all orders in that level before withdrawing.'
                                   : isFixedPlan
-                                    ? `Complete all ${requiredOrders} Fixed Material orders to unlock withdrawal. Progress: ${completedCount}/${requiredOrders} orders completed.`
+                                    ? `Complete all ${requiredOrders} Pre-Assigned Material orders to unlock withdrawal. Progress: ${completedCount}/${requiredOrders} orders completed.`
                                     : t('withdrawalLockedDesc', { completedCount })}
                               </p>
                             </div>
@@ -2845,7 +2845,7 @@ function AppContent() {
                           >
                             {isLocked 
                               ? (awaitingFixedLevel
-                                  ? 'Select a Fixed Level in Orders First'
+                                  ? 'Select a Pre-Assigned Level in Orders First'
                                   : isFixedPlan
                                     ? `Complete ${completedCount}/${requiredOrders} Orders to Withdraw`
                                     : t('complete10TasksToWithdraw', { completedCount }))

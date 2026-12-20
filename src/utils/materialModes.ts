@@ -20,56 +20,56 @@ export const FIXED_MATERIAL_LEVELS: FixedMaterialLevelConfig[] = [
   {
     level: 1,
     title: 'Level 1',
-    rechargeAmount: 2000,
+    rechargeAmount: 1600,
     orderCount: 5,
-    minTargetEarnings: 60000,
-    totalCommission: 61280,
-    // Starts at 1,980 ETB on a 3,500 ETB Order 1 and compounds proportionally as wallet grows -> 61,280 ETB rewards (64,780 ETB final wallet)
-    orderRewards: [1980, 4460, 9640, 17850, 27350],
-    minWithdrawBankETB: 60000,
+    minTargetEarnings: 45000,
+    totalCommission: 46280,
+    // Starts at 1,450 ETB on a 3,100 ETB Order 1 and compounds proportionally -> 46,280 ETB rewards (49,380 ETB final wallet)
+    orderRewards: [1450, 3280, 7120, 13450, 20980],
+    minWithdrawBankETB: 45000,
   },
   {
     level: 2,
     title: 'Level 2',
-    rechargeAmount: 4500,
+    rechargeAmount: 3500,
     orderCount: 7,
-    minTargetEarnings: 100000,
-    totalCommission: 103350,
-    // Starts at 2,650 ETB on a 6,000 ETB Order 1 (~44%-58% compounding) -> 103,350 ETB rewards (109,350 ETB final wallet)
-    orderRewards: [2650, 4480, 7350, 11840, 17960, 25620, 33450],
-    minWithdrawBankETB: 100000,
+    minTargetEarnings: 85000,
+    totalCommission: 86850,
+    // Starts at 2,150 ETB on a 5,000 ETB Order 1 and compounds proportionally -> 86,850 ETB rewards (91,850 ETB final wallet)
+    orderRewards: [2150, 3680, 6120, 9850, 14960, 21450, 28640],
+    minWithdrawBankETB: 85000,
   },
   {
     level: 3,
     title: 'Level 3',
-    rechargeAmount: 9500,
+    rechargeAmount: 8000,
     orderCount: 10,
-    minTargetEarnings: 150000,
-    totalCommission: 154080,
-    // Starts at 3,120 ETB on an 11,000 ETB Order 1 (~28%-32% compounding) -> 154,080 ETB rewards (165,080 ETB final wallet)
-    orderRewards: [3120, 4280, 5740, 7680, 10250, 13640, 17920, 23180, 29850, 38420],
+    minTargetEarnings: 140000,
+    totalCommission: 143110,
+    // Starts at 2,840 ETB on a 9,500 ETB Order 1 and compounds proportionally -> 143,110 ETB rewards (152,610 ETB final wallet)
+    orderRewards: [2840, 3890, 5240, 6980, 9320, 12450, 16380, 21150, 27240, 37620],
     minWithdrawBankETB: 100000,
   },
   {
     level: 4,
     title: 'Level 4',
-    rechargeAmount: 15000,
+    rechargeAmount: 13500,
     orderCount: 12,
-    minTargetEarnings: 200000,
-    totalCommission: 203540,
-    // Starts at 3,680 ETB on a 16,500 ETB Order 1 (~22%-25% compounding) -> 203,540 ETB rewards (220,040 ETB final wallet)
-    orderRewards: [3680, 4620, 5840, 7350, 9240, 11620, 14580, 18240, 22760, 28150, 34620, 42840],
+    minTargetEarnings: 190000,
+    totalCommission: 193320,
+    // Starts at 3,450 ETB on a 15,000 ETB Order 1 and compounds proportionally -> 193,320 ETB rewards (208,320 ETB final wallet)
+    orderRewards: [3450, 4340, 5480, 6920, 8680, 10940, 13720, 17180, 21420, 26480, 32560, 42150],
     minWithdrawBankETB: 100000,
   },
   {
     level: 5,
     title: 'Level 5',
-    rechargeAmount: 25000,
+    rechargeAmount: 22000,
     orderCount: 15,
-    minTargetEarnings: 300000,
-    totalCommission: 308110,
-    // Starts at 4,450 ETB on a 26,500 ETB Order 1 (~17%-19% compounding) -> 308,110 ETB rewards (334,610 ETB final wallet)
-    orderRewards: [4450, 5380, 6480, 7760, 9320, 11180, 13420, 16050, 19180, 22860, 27140, 32080, 37650, 43920, 51240],
+    minTargetEarnings: 280000,
+    totalCommission: 286350,
+    // Starts at 4,120 ETB on a 23,500 ETB Order 1 and compounds proportionally -> 286,350 ETB rewards (309,850 ETB final wallet)
+    orderRewards: [4120, 4980, 5980, 7180, 8620, 10340, 12420, 14880, 17780, 21180, 25140, 29720, 34880, 40680, 48450],
     minWithdrawBankETB: 100000,
   },
 ];
@@ -103,11 +103,14 @@ export function getUserMinWithdrawETB(
   user?: Pick<User, 'materialMode' | 'fixedLevel'> | null,
   isTelebirr: boolean = false
 ): number {
-  if (isTelebirr) return 50000;
   if (isFixedMaterialUser(user)) {
     const cfg = getFixedLevelConfig(user?.fixedLevel);
-    if (cfg) return cfg.minWithdrawBankETB;
+    if (cfg) {
+      if (isTelebirr) return Math.min(50000, cfg.minWithdrawBankETB);
+      return cfg.minWithdrawBankETB;
+    }
   }
+  if (isTelebirr) return 50000;
   return 100000;
 }
 
