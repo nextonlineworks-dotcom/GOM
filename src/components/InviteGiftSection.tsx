@@ -22,6 +22,7 @@ import {
   X,
   RefreshCw,
   Clock,
+  ChevronRight,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getUserRequiredOrderCount } from '../utils/materialModes';
@@ -99,6 +100,7 @@ export const InviteGiftSection: React.FC = () => {
 
   const [copiedInviterCode, setCopiedInviterCode] = useState(false);
   const [showShareDialog, setShowShareDialog] = useState(false);
+  const [showMyTeam, setShowMyTeam] = useState(false);
   const [shareBusy, setShareBusy] = useState<'none' | 'link' | 'apk'>('none');
   const [shareFeedback, setShareFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
@@ -375,6 +377,35 @@ export const InviteGiftSection: React.FC = () => {
             </span>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            refreshState();
+            setShowMyTeam(true);
+          }}
+          className="w-full min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white flex items-center justify-between gap-2 transition-all cursor-pointer shadow-xs"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-7 h-7 rounded-xl bg-amber-300 text-slate-950 flex items-center justify-center shrink-0">
+              <Users size={15} />
+            </div>
+            <div className="text-left min-w-0">
+              <span className="block text-xs font-black leading-tight">My Team</span>
+              <span className="block text-[10px] font-semibold text-slate-300 truncate">
+                {claimedCount > 0
+                  ? `${claimedCount} invited friend${claimedCount === 1 ? '' : 's'} & gift list`
+                  : 'View invited friends & received gifts'}
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[10px] font-black bg-amber-300 text-slate-950 px-2 py-0.5 rounded-full tabular-nums">
+              {claimedCount}
+            </span>
+            <ChevronRight size={15} className="text-slate-300" />
+          </div>
+        </button>
       </div>
 
       {/* CARD 2: Invite Friends & Share APK Card (Inviter) */}
@@ -808,6 +839,156 @@ export const InviteGiftSection: React.FC = () => {
                     </p>
                   </div>
                 </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MY TEAM & RECEIVED GIFTS MODAL */}
+      <AnimatePresence>
+        {showMyTeam && (
+          <div
+            className="fixed inset-0 z-[85] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+            onClick={() => setShowMyTeam(false)}
+          >
+            <motion.div
+              initial={{ y: 40, opacity: 0, scale: 0.98 }}
+              animate={{ y: 0, opacity: 1, scale: 1 }}
+              exit={{ y: 40, opacity: 0, scale: 0.98 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-t-[28px] sm:rounded-[28px] w-full max-w-md max-h-[82vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
+            >
+              <div className="px-5 pt-5 pb-3.5 border-b border-slate-100 flex items-start justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-2xl bg-deep-forest text-amber-300 flex items-center justify-center shrink-0">
+                    <Users size={19} />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-base font-black text-slate-950 tracking-tight leading-tight">
+                      My Team
+                    </h4>
+                    <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                      Successfully invited friends &amp; received gifts
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowMyTeam(false)}
+                  className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 cursor-pointer shrink-0"
+                  aria-label="Close My Team"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="p-4 overflow-y-auto space-y-3.5 flex-1">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="bg-slate-50 border border-slate-200/70 rounded-xl p-2.5 text-center">
+                    <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                      Team
+                    </span>
+                    <span className="block text-sm font-black text-slate-950 tabular-nums mt-0.5">
+                      {claimedCount}
+                    </span>
+                  </div>
+                  <div className="bg-amber-50/70 border border-amber-200/70 rounded-xl p-2.5 text-center">
+                    <span className="block text-[9px] font-bold uppercase tracking-wider text-amber-700">
+                      Locked
+                    </span>
+                    <span className="block text-xs font-black text-amber-900 tabular-nums mt-0.5">
+                      {formatPrice(lockedAmount)}
+                    </span>
+                  </div>
+                  <div className="bg-emerald-50/70 border border-emerald-200/70 rounded-xl p-2.5 text-center">
+                    <span className="block text-[9px] font-bold uppercase tracking-wider text-emerald-700">
+                      In Wallet
+                    </span>
+                    <span className="block text-xs font-black text-emerald-900 tabular-nums mt-0.5">
+                      {formatPrice(inviteState.creditedInviteEarnings)}
+                    </span>
+                  </div>
+                </div>
+
+                {inviteState.claimedRewards.length === 0 ? (
+                  <div className="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-6 text-center space-y-2">
+                    <div className="w-11 h-11 rounded-2xl bg-slate-200/70 text-slate-400 flex items-center justify-center mx-auto">
+                      <Users size={20} />
+                    </div>
+                    <p className="text-xs font-black text-slate-800">No invited friends yet</p>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      Share your inviter code, then redeem your friend&apos;s Gift Bonus Code in the Gift / Bonus Box to add them to your team and receive {INVITE_BONUS_AMOUNT} {REWARD_UNIT}.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between px-0.5">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                        Received Gift List ({claimedCount})
+                      </span>
+                      {remainingOrders > 0 && lockedAmount > 0 && (
+                        <span className="text-[10px] font-bold text-amber-700">
+                          {remainingOrders} order{remainingOrders === 1 ? '' : 's'} left to unlock
+                        </span>
+                      )}
+                    </div>
+
+                    {inviteState.claimedRewards.map((entry, idx) => {
+                      const phoneTail = (entry.inviteePhoneKey || '').slice(-4);
+                      const initial = (entry.inviteeName || 'M').trim().charAt(0).toUpperCase() || 'M';
+                      let dateLabel = '';
+                      try {
+                        dateLabel = new Date(entry.createdAt).toLocaleDateString(undefined, {
+                          year: 'numeric',
+                          month: 'short',
+                          day: 'numeric',
+                        });
+                      } catch {
+                        dateLabel = '';
+                      }
+                      const isCredited = entry.status === 'credited';
+
+                      return (
+                        <div
+                          key={entry.dedupeKey || `${entry.inviteePhoneKey}-${idx}`}
+                          className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 flex items-center justify-between gap-2.5"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-deep-forest text-amber-300 text-xs font-black flex items-center justify-center shrink-0">
+                              {initial}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-black text-slate-900 truncate">
+                                {entry.inviteeName || 'GOM Member'}
+                              </p>
+                              <p className="text-[10px] font-semibold text-slate-500 font-mono truncate">
+                                {phoneTail ? `•••${phoneTail}` : 'Verified Member'}
+                                {dateLabel ? ` · ${dateLabel}` : ''}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="text-right shrink-0 space-y-1">
+                            <p className="text-xs font-black text-emerald-700 tabular-nums">
+                              +{formatPrice(entry.amount)}
+                            </p>
+                            <span
+                              className={`inline-block text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
+                                isCredited
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {isCredited ? 'In Wallet' : 'Locked'}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </motion.div>
           </div>
