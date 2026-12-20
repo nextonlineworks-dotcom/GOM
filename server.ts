@@ -3029,7 +3029,7 @@ app.get('/api/app-release', async (_req, res) => {
   });
 });
 
-app.get('/api/download-apk', async (_req, res) => {
+app.get('/api/download-apk', async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store');
 
@@ -3039,6 +3039,9 @@ app.get('/api/download-apk', async (_req, res) => {
     res.setHeader('Content-Type', 'application/vnd.android.package-archive');
     res.setHeader('Content-Disposition', `attachment; filename="${APK_DOWNLOAD_FILE_NAME}"`);
     res.setHeader('Content-Length', String(localApk.sizeBytes));
+    if (req.method === 'HEAD') {
+      return res.status(200).end();
+    }
     const stream = fs.createReadStream(localApk.filePath);
     stream.on('error', () => {
       if (!res.headersSent) {
@@ -3058,6 +3061,15 @@ app.get('/api/download-apk', async (_req, res) => {
       available: false,
       error: 'The Android APK is not published on the website yet.',
     });
+  }
+
+  if (req.method === 'HEAD') {
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.setHeader('Content-Disposition', `attachment; filename="${APK_DOWNLOAD_FILE_NAME}"`);
+    if (remoteMeta.sizeBytes > 0) {
+      res.setHeader('Content-Length', String(remoteMeta.sizeBytes));
+    }
+    return res.status(200).end();
   }
 
   const controller = new AbortController();

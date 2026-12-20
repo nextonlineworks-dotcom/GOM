@@ -295,7 +295,6 @@ export const MyTab: React.FC<MyTabProps> = ({
   const [passkeyFeedback, setPasskeyFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
   const isWebBrowser = !isAndroidNativeApp();
   const [apkDownloading, setApkDownloading] = useState(false);
-  const [apkDownloadPercent, setApkDownloadPercent] = useState<number | null>(null);
   const [apkMeta, setApkMeta] = useState<{ available: boolean; versionName: string; sizeBytes: number } | null>(null);
   const [apkFeedback, setApkFeedback] = useState<{ tone: 'success' | 'error' | 'neutral'; message: string } | null>(null);
   const { getImageEntry: getRemoteImageEntry } = useRemoteImages();
@@ -338,20 +337,29 @@ export const MyTab: React.FC<MyTabProps> = ({
   const handleDownloadWebsiteApk = async () => {
     if (apkDownloading) return;
     setApkDownloading(true);
-    setApkDownloadPercent(null);
-    setApkFeedback({ tone: 'neutral', message: 'Preparing GOM.apk download...' });
+    setApkFeedback({ tone: 'neutral', message: 'Starting GOM.apk download...' });
 
     const candidateUrls = ['/GOM.apk', '/api/download-apk'];
     let lastError = 'The Android APK is not published on the website yet. Please try again later.';
 
     try {
-      let matchedResponse: Response | null = null;
+      let downloadUrl: string | null = null;
       for (const url of candidateUrls) {
+        const controller = new AbortController();
         try {
-          const res = await fetch(url, {
-            method: 'GET',
+          let res = await fetch(url, {
+            method: 'HEAD',
             cache: 'no-store',
+            signal: controller.signal,
           });
+          if (res.status === 405 || res.status === 501) {
+            res = await fetch(url, {
+              method: 'GET',
+              cache: 'no-store',
+              signal: controller.signal,
+            });
+            controller.abort();
+          }
           if (!res.ok) {
             if (res.status === 502) {
               lastError = 'Unable to download GOM.apk right now. Please try again shortly.';
@@ -362,68 +370,31 @@ export const MyTab: React.FC<MyTabProps> = ({
           if (ct.includes('text/html') || ct.includes('application/json')) {
             continue;
           }
-          matchedResponse = res;
+          downloadUrl = url;
           break;
         } catch {
-          // Try next same-origin endpoint
+          controller.abort();
         }
       }
 
-      if (!matchedResponse) {
+      if (!downloadUrl) {
         setApkFeedback({ tone: 'error', message: lastError });
         return;
       }
 
-      const contentLengthHeader = matchedResponse.headers.get('content-length');
-      const totalBytes = contentLengthHeader ? Number(contentLengthHeader) : (apkMeta?.sizeBytes || 0);
-      const chunks: Uint8Array[] = [];
-      let receivedBytes = 0;
-
-      if (matchedResponse.body && typeof matchedResponse.body.getReader === 'function') {
-        const reader = matchedResponse.body.getReader();
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (value) {
-            chunks.push(value);
-            receivedBytes += value.byteLength;
-            if (totalBytes > 0) {
-              setApkDownloadPercent(Math.min(100, Math.round((receivedBytes / totalBytes) * 100)));
-            }
-          }
-        }
-      } else {
-        const buf = new Uint8Array(await matchedResponse.arrayBuffer());
-        chunks.push(buf);
-        receivedBytes = buf.byteLength;
-      }
-
-      const blobParts = chunks.map((chunk) => chunk.slice().buffer as ArrayBuffer);
-      const apkBlob = new Blob(blobParts, { type: 'application/vnd.android.package-archive' });
-      // Verify ZIP/APK header magic bytes ('PK' = 0x50, 0x4b) so an HTML fallback is never saved as an APK
-      const headerBytes = new Uint8Array(await apkBlob.slice(0, 4).arrayBuffer());
-      if (headerBytes.byteLength < 4 || headerBytes[0] !== 0x50 || headerBytes[1] !== 0x4b) {
-        setApkFeedback({
-          tone: 'error',
-          message: 'The Android APK file could not be verified on the website yet. Please try again later.',
-        });
-        return;
-      }
-
-      const blobUrl = URL.createObjectURL(apkBlob);
+      // Trigger a native same-origin HTTP download (not a blob: URL) so Android Chrome
+      // shows its native download bar with a 1-tap "Open" button right inside the browser.
       const link = document.createElement('a');
-      link.href = blobUrl;
+      link.href = downloadUrl;
       link.download = 'GOM.apk';
       link.rel = 'noopener';
       document.body.appendChild(link);
       link.click();
       link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
 
-      setApkDownloadPercent(100);
       setApkFeedback({
         tone: 'success',
-        message: 'GOM.apk downloaded! Open the downloaded file to install on your Android phone.',
+        message: 'Download started! Tap "Open" on your browser bar when it finishes to install right away.',
       });
     } catch {
       setApkFeedback({
@@ -2057,11 +2028,7 @@ export const MyTab: React.FC<MyTabProps> = ({
                   </div>
                   <div className="min-w-0">
                     <span className="text-xs font-black block text-slate-800">
-                      {apkDownloading
-                        ? apkDownloadPercent !== null
-                          ? `Downloading GOM.apk (${apkDownloadPercent}%)...`
-                          : 'Downloading GOM.apk...'
-                        : 'Download Android APK'}
+                      {apkDownloading ? 'Starting Download...' : 'Download Android APK'}
                     </span>
                     <span className="text-[10px] font-bold text-slate-400 tabular-nums block truncate">
                       {apkMeta?.available
@@ -2072,17 +2039,6 @@ export const MyTab: React.FC<MyTabProps> = ({
                 </div>
                 <Download size={15} className="text-emerald-700 shrink-0" />
               </button>
-
-              {apkDownloading && apkDownloadPercent !== null && (
-                <div className="px-1">
-                  <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
-                    <div
-                      className="h-full bg-emerald-600 transition-all duration-150"
-                      style={{ width: `${apkDownloadPercent}%` }}
-                    />
-                  </div>
-                </div>
-              )}
 
               {apkFeedback && (
                 <div
