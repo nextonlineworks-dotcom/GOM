@@ -34,11 +34,12 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (!event.request.url.startsWith('http') || event.request.method !== 'GET') return;
 
-  // Always let Firestore, backend API calls, and APK downloads hit the network directly
+  // Always let Firestore, backend API calls, release metadata, and APK downloads hit the network directly
   if (
     event.request.url.includes('firestore.googleapis.com') ||
     event.request.url.includes('identitytoolkit.googleapis.com') ||
     event.request.url.includes('/api/') ||
+    event.request.url.includes('/app-release.json') ||
     event.request.url.toLowerCase().split('?')[0].endsWith('.apk')
   ) {
     return;

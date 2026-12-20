@@ -7,6 +7,9 @@ on:
       - release
     paths-ignore:
       - 'public/remote-images/**'
+      - 'public/GOM.apk'
+      - 'public/app-release.json'
+      - 'public/_headers'
   workflow_dispatch:
     inputs:
       version_name:
@@ -39,6 +42,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -106,8 +111,8 @@ jobs:
           VITE_GITHUB_BRANCH: ${{ github.ref_name }}
         run: npm run build
 
-      - name: Remove Node server bundle before syncing Android web assets
-        run: rm -f dist/server.cjs dist/server.cjs.map
+      - name: Remove Node server bundle and website APK before syncing Android web assets
+        run: rm -f dist/server.cjs dist/server.cjs.map dist/GOM.apk dist/app-release.json dist/_headers
 
       - name: Sync Capacitor Android project
         run: npx cap sync android
@@ -270,6 +275,60 @@ jobs:
               --title "GOM $RELEASE_TAG" \
               --notes-file release-assets/release-notes.md \
               --latest
+          fi
+
+      - name: Publish APK directly to website public folder
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          APK_SRC="release-assets/GOM.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            echo "No built APK found to publish to website."
+            exit 0
+          fi
+
+          APK_BYTES=$(wc -c < "$APK_SRC" | tr -d ' ')
+          MAX_BYTES=25165824 # 24 MiB safety margin under Cloudflare Workers 25 MiB static asset limit
+          if [ "$APK_BYTES" -gt "$MAX_BYTES" ]; then
+            echo "WARNING: GOM.apk is ${APK_BYTES} bytes (exceeds 24 MiB static asset limit). Skipping commit to public/."
+            exit 0
+          fi
+
+          mkdir -p public
+          cp "$APK_SRC" public/GOM.apk
+
+          node -e '
+            const fs = require("fs");
+            const sizeBytes = fs.statSync("public/GOM.apk").size;
+            const meta = {
+              available: true,
+              fileName: "GOM.apk",
+              versionName: process.env.APP_VERSION_NAME || "",
+              versionCode: Number(process.env.APP_VERSION_CODE || 0),
+              sizeBytes,
+              updatedAt: new Date().toISOString()
+            };
+            fs.writeFileSync("public/app-release.json", JSON.stringify(meta, null, 2) + "\n");
+          '
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git diff --quiet public/GOM.apk public/app-release.json && [ -z "$(git ls-files --others --exclude-standard public/GOM.apk public/app-release.json)" ]; then
+            echo "Website APK files are already up to date."
+            exit 0
+          fi
+
+          git add public/GOM.apk public/app-release.json
+          # Omit [skip ci] so connected website hosts (e.g., Cloudflare Workers) deploy the new APK;
+          # paths-ignore and default GITHUB_TOKEN prevent recursive GitHub Actions runs.
+          git commit -m "chore(web): publish GOM.apk v${APP_VERSION_NAME} to website"
+          if ! git push origin "HEAD:${TARGET_BRANCH}"; then
+            git fetch origin "$TARGET_BRANCH"
+            git rebase -X theirs "origin/${TARGET_BRANCH}"
+            git push origin "HEAD:${TARGET_BRANCH}"
           fi
 
       - name: Clean up temporary keystore and verification files

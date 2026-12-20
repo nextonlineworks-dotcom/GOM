@@ -2986,11 +2986,28 @@ app.get('/api/app-release', async (_req, res) => {
 
   const localApk = resolveLocalApkPath();
   if (localApk) {
+    let versionName = '';
+    for (const metaPath of [
+      path.resolve(process.cwd(), 'public', 'app-release.json'),
+      path.resolve(process.cwd(), 'dist', 'app-release.json'),
+    ]) {
+      try {
+        if (fs.existsSync(metaPath)) {
+          const parsed = JSON.parse(fs.readFileSync(metaPath, 'utf8')) as { versionName?: string };
+          if (parsed?.versionName) {
+            versionName = String(parsed.versionName);
+            break;
+          }
+        }
+      } catch {
+        // Ignore invalid metadata file
+      }
+    }
     return res.json({
       available: true,
       fileName: APK_DOWNLOAD_FILE_NAME,
       sizeBytes: localApk.sizeBytes,
-      versionName: '',
+      versionName,
     });
   }
 

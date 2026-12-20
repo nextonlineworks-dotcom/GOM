@@ -304,24 +304,32 @@ export const MyTab: React.FC<MyTabProps> = ({
   useEffect(() => {
     if (!isWebBrowser) return;
     let active = true;
-    fetch('/api/app-release', { method: 'GET', cache: 'no-store' })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        const ct = (res.headers.get('content-type') || '').toLowerCase();
-        if (!ct.includes('application/json')) return null;
-        return (await res.json()) as { available?: boolean; versionName?: string; sizeBytes?: number };
-      })
-      .then((data) => {
-        if (!active || !data) return;
-        setApkMeta({
-          available: Boolean(data.available),
-          versionName: String(data.versionName || ''),
-          sizeBytes: Number(data.sizeBytes) || 0,
-        });
-      })
-      .catch(() => {
-        // Silent metadata prefetch failure
-      });
+    const loadMeta = async () => {
+      for (const url of ['/app-release.json', '/api/app-release']) {
+        try {
+          const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+          if (!res.ok) continue;
+          const ct = (res.headers.get('content-type') || '').toLowerCase();
+          if (!ct.includes('application/json')) continue;
+          const data = (await res.json()) as { available?: boolean; versionName?: string; sizeBytes?: number };
+          if (data && data.available) {
+            if (!active) return;
+            setApkMeta({
+              available: true,
+              versionName: String(data.versionName || ''),
+              sizeBytes: Number(data.sizeBytes) || 0,
+            });
+            return;
+          }
+        } catch {
+          // Try next metadata source
+        }
+      }
+      if (active) {
+        setApkMeta({ available: false, versionName: '', sizeBytes: 0 });
+      }
+    };
+    void loadMeta();
     return () => {
       active = false;
     };
@@ -333,7 +341,7 @@ export const MyTab: React.FC<MyTabProps> = ({
     setApkDownloadPercent(null);
     setApkFeedback({ tone: 'neutral', message: 'Preparing GOM.apk download...' });
 
-    const candidateUrls = ['/api/download-apk', '/GOM.apk'];
+    const candidateUrls = ['/GOM.apk', '/api/download-apk'];
     let lastError = 'The Android APK is not published on the website yet. Please try again later.';
 
     try {
