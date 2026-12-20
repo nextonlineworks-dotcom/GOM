@@ -12,6 +12,9 @@ import { useAppUpdater } from '../context/UpdateContext';
 import { useNotifications } from '../context/NotificationContext';
 import { useRemoteImages } from '../context/RemoteImagesContext';
 import { BankLogoBadge, RemoteIcon } from './RemoteImage';
+import { InviteGiftSection } from './InviteGiftSection';
+import { getPendingInviteEarningsForPhone } from '../utils/inviteStorage';
+import { INVITE_BONUS_AMOUNT } from '../utils/inviteGiftCodeEngine';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   User as UserIcon, 
@@ -1483,6 +1486,41 @@ export const MyTab: React.FC<MyTabProps> = ({
             </div>
           </button>
 
+          {/* Invitation (200 ETB per person, unlocked after assigned orders) */}
+          <button
+            type="button"
+            onClick={() => setActiveHistoryPanel('referrals')}
+            className="w-full py-3 flex items-center justify-between group text-left cursor-pointer transition-colors hover:bg-slate-50/50 -mx-2 px-2 rounded-xl"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 border border-emerald-100/80 overflow-hidden">
+                <Users size={15} />
+              </div>
+              <div>
+                <span className="text-xs font-black text-slate-800 block">
+                  Invitation
+                </span>
+                {(() => {
+                  const lockedInv = Math.max(
+                    Number(currentUser.pendingInviteEarnings) || 0,
+                    getPendingInviteEarningsForPhone(currentUser.phoneNumber || '')
+                  );
+                  return lockedInv > 0 ? (
+                    <span className="text-[10px] font-bold text-amber-700 block">
+                      {formatPrice(lockedInv)} locked · Finish orders to unlock
+                    </span>
+                  ) : null;
+                })()}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full tabular-nums">
+                +{INVITE_BONUS_AMOUNT} ETB
+              </span>
+              <ChevronRight size={14} className="text-slate-300 group-hover:text-slate-500 transition-colors" />
+            </div>
+          </button>
+
           {/* Gift Box & Rewards */}
           <button 
             onClick={() => setActiveHistoryPanel('referrals')}
@@ -1951,10 +1989,10 @@ export const MyTab: React.FC<MyTabProps> = ({
                     {activeHistoryPanel === 'bonuses' && localT[language].bonusTransactions}
                     {activeHistoryPanel === 'transactions' && t('completeLedgerLog')}
                     {activeHistoryPanel === 'orders' && t('finishedMatchingTasks')}
-                    {activeHistoryPanel === 'referrals' && (localT[language]?.giftBoxCenterTitle || 'Gift Box & Rewards Center')}
+                    {activeHistoryPanel === 'referrals' && 'Invitation & Gift Bonus Center'}
                   </h3>
                   <p className="text-[10px] text-slate-400 font-bold mt-0.5">
-                    {activeHistoryPanel === 'referrals' ? (localT[language]?.giftBoxCenterSub || 'Redeem promo codes & claim daily gift box rewards') : activeHistoryPanel === 'bonuses' ? localT[language].bonusSub : t('etbAssetsLedger')}
+                    {activeHistoryPanel === 'referrals' ? `Earn ${INVITE_BONUS_AMOUNT} ETB per friend · Unlocked after completing all orders` : activeHistoryPanel === 'bonuses' ? localT[language].bonusSub : t('etbAssetsLedger')}
                   </p>
                 </div>
                 <button
@@ -2193,53 +2231,9 @@ export const MyTab: React.FC<MyTabProps> = ({
                   )
                 )}
 
-                {/* GIFT BOX CENTER DETAILS */}
+                {/* INVITATION & GIFT BONUS CENTER (4 STACKED CARDS) */}
                 {activeHistoryPanel === 'referrals' && (
-                  <div className="space-y-4">
-                    <div className="bg-gradient-to-br from-amber-500 via-amber-600 to-amber-700 text-white rounded-2xl p-5 border border-amber-400 space-y-4 shadow-sm">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 bg-white rounded-xl flex items-center justify-center text-amber-600 shrink-0 shadow-sm font-bold select-none">
-                          <Gift size={16} />
-                        </div>
-                        <div>
-                          <h3 className="text-xs font-black uppercase tracking-wider text-white">
-                            {localT[language]?.giftCenter || 'Gift Center'}
-                          </h3>
-                        </div>
-                      </div>
-
-                      {myTabGiftMsg && (
-                        <div className={`p-3 rounded-xl text-xs font-bold ${
-                          myTabGiftMsg.type === 'success' ? 'bg-emerald-900/80 text-emerald-100 border border-emerald-400' : 'bg-red-900/80 text-red-100 border border-red-400'
-                        }`}>
-                          {myTabGiftMsg.text}
-                        </div>
-                      )}
-
-                      <div className="bg-black/20 border border-white/20 rounded-xl p-3 space-y-2">
-                        <span className="block text-[10px] uppercase font-extrabold tracking-wider text-amber-100">
-                          {localT[language]?.enterGiftCode || 'Enter Gift Code'}
-                        </span>
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            value={myTabGiftCodeInput}
-                            onChange={(e) => setMyTabGiftCodeInput(e.target.value)}
-                            placeholder={localT[language]?.enterGiftCode || 'Enter Gift Code'}
-                            className="flex-1 bg-white/20 border border-white/30 text-white placeholder-amber-200/70 font-mono font-bold text-xs px-3 py-2 rounded-lg focus:outline-none uppercase"
-                          />
-                          <button
-                            type="button"
-                            disabled={myTabRedeeming || !myTabGiftCodeInput.trim()}
-                            onClick={handleMyTabRedeem}
-                            className="bg-white hover:bg-amber-50 disabled:opacity-50 text-slate-900 font-black text-[10px] uppercase tracking-wider px-4 py-2 rounded-lg transition-all cursor-pointer shadow-xs"
-                          >
-                            {localT[language]?.redeem || 'Redeem'}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                  <InviteGiftSection />
                 )}
 
               </div>

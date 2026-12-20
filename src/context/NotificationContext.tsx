@@ -349,10 +349,13 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           tag: `bonus-${tx.id}`,
         });
       } else if (tx.type === 'referral_bonus') {
-        void sendUniqueAppNotification(`bonus:${tx.id}`, {
-          title: 'Referral Bonus Received',
-          body: `You received ${formatPrice(tx.amount)} referral bonus in your GOM wallet.`,
-          tag: `bonus-${tx.id}`,
+        const isInviteRelease = (tx.description || '').toLowerCase().includes('invitation earnings released');
+        void sendUniqueAppNotification(isInviteRelease ? `invite-release:${tx.id}` : `bonus:${tx.id}`, {
+          title: isInviteRelease ? 'Invitation Earnings Added to Wallet' : 'Referral Bonus Received',
+          body: isInviteRelease
+            ? `${formatPrice(tx.amount)} from your completed invitations has been added to your GOM wallet!`
+            : `You received ${formatPrice(tx.amount)} referral bonus in your GOM wallet.`,
+          tag: isInviteRelease ? `invite-release-${tx.id}` : `bonus-${tx.id}`,
         });
       } else if (tx.type === 'gift_reward') {
         void sendUniqueAppNotification(`bonus:${tx.id}`, {

@@ -47,6 +47,13 @@ import {
   removeLocalPasskeyRecord,
   saveLocalPasskeyRecord,
 } from '../utils/passkey';
+import {
+  commitGiftBonusClaim,
+  getPendingInviteEarningsForPhone,
+  releasePendingInviteEarningsForPhone,
+} from '../utils/inviteStorage';
+import { INVITE_BONUS_AMOUNT } from '../utils/inviteGiftCodeEngine';
+import { sendUniqueAppNotification } from '../utils/notifications';
 
 // Override global localStorage inside this file scope to use secureStorage transparently
 const localStorage = secureStorage;
@@ -276,6 +283,11 @@ export const mergeUserRecords = (primary: User, secondary: User): User => {
     referredBy: primary.referredBy || secondary.referredBy,
     referralCount: Math.max(primary.referralCount || 0, secondary.referralCount || 0),
     referralEarnings: Math.max(primary.referralEarnings || 0, secondary.referralEarnings || 0),
+    pendingInviteEarnings: Math.max(
+      primary.pendingInviteEarnings || 0,
+      secondary.pendingInviteEarnings || 0,
+      getPendingInviteEarningsForPhone(primary.phoneNumber || secondary.phoneNumber || '')
+    ),
     cycleProductOverrides: primary.cycleProductOverrides || secondary.cycleProductOverrides,
     lastOrderCompletedAt: primary.lastOrderCompletedAt || secondary.lastOrderCompletedAt,
     deviceId: primary.deviceId || secondary.deviceId,
@@ -613,6 +625,18 @@ interface AppContextProps {
   generateAdminGiftCode: (targetPhone: string, amount: number, customCode?: string) => Promise<{ success: boolean; message: string; giftCode?: AdminGiftCode }>;
   deleteAdminGiftCode: (id: string) => Promise<{ success: boolean; message: string }>;
   redeemGiftCode: (code: string) => Promise<{ success: boolean; message: string; amount?: number }>;
+  creditInviteGiftReward: (params: {
+    dedupeKey: string;
+    inviteeName: string;
+    inviteePhoneKey: string;
+    amount?: number;
+  }) => Promise<{
+    success: boolean;
+    status: 'pending' | 'credited' | 'already_redeemed' | 'error';
+    message: string;
+    amount?: number;
+    pendingInviteEarnings?: number;
+  }>;
   createGiftCard: (amount: number) => Promise<{ success: boolean; message: string; code?: string }>;
   
   // Unlock Code System actions (Tax Time-Lock & Next Round Lock)
@@ -3627,9 +3651,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const requiredOrderCount = getUserRequiredOrderCount(currentUser);
     const completedCount = currentUser.completedOrderIds ? currentUser.completedOrderIds.length : 0;
     if (completedCount < requiredOrderCount) {
+      const pendingInv = Math.max(
+        Number(currentUser.pendingInviteEarnings) || 0,
+        getPendingInviteEarningsForPhone(currentUser.phoneNumber)
+      );
+      const pendingNote =
+        pendingInv > 0
+          ? ` Your ${pendingInv.toLocaleString()} ETB invitation earnings are locked and cannot be withdrawn or added to your wallet until all assigned orders are completed.`
+          : '';
       return { 
         success: false, 
-        message: `You must complete all ${requiredOrderCount} order tasks in your active cycle before you can withdraw your balance. Currently completed: ${completedCount}/${requiredOrderCount} tasks.` 
+        message: `You must complete all ${requiredOrderCount} order tasks in your active cycle before you can withdraw your balance. Currently completed: ${completedCount}/${requiredOrderCount} tasks.${pendingNote}` 
       };
     }
 
@@ -3891,6 +3923,142 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (e) {}
 
     return { success: true, message: 'Gift code removed.' };
+  };
+
+  const creditInviteGiftReward = async (params: {
+    dedupeKey: string;
+    inviteeName: string;
+    inviteePhoneKey: string;
+    amount?: number;
+  }): Promise<{
+    success: boolean;
+    status: 'pending' | 'credited' | 'already_redeemed' | 'error';
+    message: string;
+    amount?: number;
+    pendingInviteEarnings?: number;
+  }> => {
+    if (!currentUser || !currentUser.phoneNumber) {
+      return {
+        success: false,
+        status: 'error',
+        message: 'Please register or sign in with a phone number first.',
+      };
+    }
+
+    const rewardAmount = params.amount ?? INVITE_BONUS_AMOUNT;
+    const requiredOrders = getUserRequiredOrderCount(currentUser);
+    const completedCount = (currentUser.completedOrderIds || []).length;
+    const ordersAllDone = completedCount >= requiredOrders;
+
+    const claimResult = await commitGiftBonusClaim({
+      inviterPhone: currentUser.phoneNumber,
+      dedupeKey: params.dedupeKey,
+      inviteeName: params.inviteeName,
+      inviteePhoneKey: params.inviteePhoneKey,
+      amount: rewardAmount,
+      creditImmediately: ordersAllDone,
+    });
+
+    if (!claimResult.ok) {
+      return {
+        success: false,
+        status: 'already_redeemed',
+        message: `Bonus from ${params.inviteeName} has already been redeemed.`,
+      };
+    }
+
+    if (!ordersAllDone) {
+      const updatedUser: User = {
+        ...currentUser,
+        pendingInviteEarnings: claimResult.state.pendingInviteEarnings,
+      };
+      setCurrentUser(updatedUser);
+      localStorage.setItem('gom_current_user', JSON.stringify(updatedUser));
+      setUsers((prev) => {
+        const next = prev.map((u) => (u.id === currentUser.id ? updatedUser : u));
+        localStorage.setItem('gom_users', JSON.stringify(next));
+        return next;
+      });
+
+      const remaining = Math.max(1, requiredOrders - completedCount);
+      return {
+        success: true,
+        status: 'pending',
+        amount: rewardAmount,
+        pendingInviteEarnings: claimResult.state.pendingInviteEarnings,
+        message: `+${rewardAmount.toLocaleString()} ETB invitation bonus locked from ${params.inviteeName}! Complete your remaining ${remaining} order${remaining === 1 ? '' : 's'} to add it to your wallet and unlock withdrawal.`,
+      };
+    }
+
+    // User already completed all assigned orders -> credit immediately into wallet
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const updatedUser: User = {
+      ...currentUser,
+      walletBalance: r2((currentUser.walletBalance || 0) + rewardAmount),
+      totalEarnings: r2((currentUser.totalEarnings || 0) + rewardAmount),
+      referralCount: (currentUser.referralCount || 0) + 1,
+      referralEarnings: r2((currentUser.referralEarnings || 0) + rewardAmount),
+      pendingInviteEarnings: claimResult.state.pendingInviteEarnings,
+    };
+
+    const bonusTx: Transaction = {
+      id: generateId('INV'),
+      userId: currentUser.id,
+      userPhone: currentUser.phoneNumber,
+      type: 'referral_bonus',
+      amount: rewardAmount,
+      status: 'approved',
+      createdAt: new Date().toISOString(),
+      description: `Invitation earnings released: +${rewardAmount.toLocaleString()} ETB from inviting ${params.inviteeName} added to your wallet after completing all assigned orders.`,
+    };
+
+    setCurrentUser(updatedUser);
+    localStorage.setItem('gom_current_user', JSON.stringify(updatedUser));
+    setUsers((prev) => {
+      const next = prev.map((u) => (u.id === currentUser.id ? updatedUser : u));
+      localStorage.setItem('gom_users', JSON.stringify(next));
+      return next;
+    });
+    setTransactions((prev) => {
+      const next = [bonusTx, ...prev];
+      localStorage.setItem('gom_transactions', JSON.stringify(next));
+      return next;
+    });
+
+    void sendUniqueAppNotification(`invite-release:${bonusTx.id}`, {
+      title: 'Invitation Earnings Added to Wallet',
+      body: `${rewardAmount.toLocaleString()} ETB from inviting ${params.inviteeName} has been added to your GOM wallet!`,
+      tag: `invite-release-${bonusTx.id}`,
+    });
+
+    try {
+      await fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatedUser),
+      });
+      await fetch('/api/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bonusTx),
+      });
+      await logAudit(
+        currentUser.id,
+        currentUser.phoneNumber,
+        'INVITE_GIFT_CLAIMED',
+        `Claimed +${rewardAmount} ETB crypto invite gift from ${params.inviteeName} (${params.inviteePhoneKey}).`
+      );
+    } catch {
+      // Offline fallback already saved above
+    }
+
+    return {
+      success: true,
+      status: 'credited',
+      amount: rewardAmount,
+      pendingInviteEarnings: claimResult.state.pendingInviteEarnings,
+      message: `+${rewardAmount.toLocaleString()} ETB invitation bonus from ${params.inviteeName} added to your wallet!`,
+    };
   };
 
   const redeemGiftCode = async (rawCode: string): Promise<{ success: boolean; message: string; amount?: number }> => {
@@ -4424,7 +4592,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               const newBalance = Number(data.walletBalance ?? data.newBalance ?? data.user?.walletBalance ?? currentUser.walletBalance) || 0;
               const newEarnings = Number(data.user?.totalEarnings ?? currentUser.totalEarnings) || 0;
 
-              const updatedUser: User = {
+              let updatedUser: User = {
                 ...(data.user || currentUser),
                 completedOrderIds: mergedCompleted,
                 currentOrderIndex: nextIndex,
@@ -4433,11 +4601,59 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               };
               delete (updatedUser as any).lastOrderCompletedAt;
 
+              const extraTxs: Transaction[] = [];
               if (data.transaction) {
-                setTransactions(prev => [data.transaction, ...prev.filter(t => t.id !== data.transaction.id)]);
+                extraTxs.push(data.transaction);
+              }
+
+              const requiredAfterServerCode = getUserRequiredOrderCount(updatedUser);
+              if (mergedCompleted.length >= requiredAfterServerCode) {
+                const released = await releasePendingInviteEarningsForPhone(updatedUser.phoneNumber);
+                if (released.releasedAmount > 0) {
+                  const r2 = (n: number) => Math.round(n * 100) / 100;
+                  updatedUser = {
+                    ...updatedUser,
+                    walletBalance: r2((Number(updatedUser.walletBalance) || 0) + released.releasedAmount),
+                    totalEarnings: r2((Number(updatedUser.totalEarnings) || 0) + released.releasedAmount),
+                    referralCount: (updatedUser.referralCount || 0) + released.releasedCount,
+                    referralEarnings: r2((Number(updatedUser.referralEarnings) || 0) + released.releasedAmount),
+                    pendingInviteEarnings: 0,
+                  };
+                  const inviteReleaseTx: Transaction = {
+                    id: generateId('INV'),
+                    userId: updatedUser.id,
+                    userPhone: updatedUser.phoneNumber,
+                    type: 'referral_bonus',
+                    amount: released.releasedAmount,
+                    status: 'approved',
+                    createdAt: new Date().toISOString(),
+                    description: `Invitation earnings released: +${released.releasedAmount.toLocaleString()} ETB from ${released.releasedCount} invitation(s) added to your wallet after completing all assigned orders.`,
+                  };
+                  extraTxs.push(inviteReleaseTx);
+                  void sendUniqueAppNotification(`invite-release:${inviteReleaseTx.id}`, {
+                    title: 'Invitation Earnings Added to Wallet',
+                    body: `${released.releasedAmount.toLocaleString()} ETB from your completed invitations has been added to your GOM wallet!`,
+                    tag: `invite-release-${inviteReleaseTx.id}`,
+                  });
+                  fetch('/api/users', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(updatedUser),
+                  }).catch(() => {});
+                  fetch('/api/transactions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(inviteReleaseTx),
+                  }).catch(() => {});
+                }
+              }
+
+              if (extraTxs.length > 0) {
+                const extraIds = new Set(extraTxs.map(t => t.id));
+                setTransactions(prev => [...extraTxs, ...prev.filter(t => !extraIds.has(t.id))]);
                 try {
                   const exTx = JSON.parse(localStorage.getItem('gom_transactions') || '[]');
-                  localStorage.setItem('gom_transactions', JSON.stringify([data.transaction, ...exTx.filter((t: any) => t.id !== data.transaction.id)]));
+                  localStorage.setItem('gom_transactions', JSON.stringify([...extraTxs, ...exTx.filter((t: any) => !extraIds.has(t.id))]));
                 } catch {
                   // ignore storage error
                 }
@@ -4750,7 +4966,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             };
           }
 
-          const updatedUser: User = {
+          let updatedUser: User = {
             ...currentUser,
             completedOrderIds: mergedCompleted,
             currentOrderIndex: nextIndex,
@@ -4760,6 +4976,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           };
           delete (updatedUser as any).lastOrderCompletedAt;
 
+          const newTxsToAdd: Transaction[] = [];
           let rewardTx: Transaction | null = null;
           if (creditedAmount > 0) {
             rewardTx = {
@@ -4772,15 +4989,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               createdAt: new Date().toISOString(),
               description: `Order completion unlock: Tasks 1 through ${effectiveMaxStage} completed. Total balance of ${creditedAmount.toLocaleString()} ETB credited to wallet.`
             };
-            setTransactions(prev => [rewardTx!, ...prev]);
+            newTxsToAdd.push(rewardTx);
+          }
+
+          if (mergedCompleted.length >= userRequiredOrders) {
+            const released = await releasePendingInviteEarningsForPhone(updatedUser.phoneNumber);
+            if (released.releasedAmount > 0) {
+              updatedUser = {
+                ...updatedUser,
+                walletBalance: r2((Number(updatedUser.walletBalance) || 0) + released.releasedAmount),
+                totalEarnings: r2((Number(updatedUser.totalEarnings) || 0) + released.releasedAmount),
+                referralCount: (updatedUser.referralCount || 0) + released.releasedCount,
+                referralEarnings: r2((Number(updatedUser.referralEarnings) || 0) + released.releasedAmount),
+                pendingInviteEarnings: 0,
+              };
+              const inviteReleaseTx: Transaction = {
+                id: generateId('INV'),
+                userId: updatedUser.id,
+                userPhone: updatedUser.phoneNumber,
+                type: 'referral_bonus',
+                amount: released.releasedAmount,
+                status: 'approved',
+                createdAt: new Date().toISOString(),
+                description: `Invitation earnings released: +${released.releasedAmount.toLocaleString()} ETB from ${released.releasedCount} invitation(s) added to your wallet after completing all assigned orders.`,
+              };
+              newTxsToAdd.unshift(inviteReleaseTx);
+              void sendUniqueAppNotification(`invite-release:${inviteReleaseTx.id}`, {
+                title: 'Invitation Earnings Added to Wallet',
+                body: `${released.releasedAmount.toLocaleString()} ETB from your completed invitations has been added to your GOM wallet!`,
+                tag: `invite-release-${inviteReleaseTx.id}`,
+              });
+            }
+          }
+
+          if (newTxsToAdd.length > 0) {
+            setTransactions(prev => [...newTxsToAdd, ...prev]);
             try {
               const existingLocalTx = JSON.parse(localStorage.getItem('gom_transactions') || '[]');
-              localStorage.setItem('gom_transactions', JSON.stringify([rewardTx, ...existingLocalTx]));
-              fetch('/api/transactions', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(rewardTx)
-              }).catch(() => {});
+              localStorage.setItem('gom_transactions', JSON.stringify([...newTxsToAdd, ...existingLocalTx]));
+              for (const txItem of newTxsToAdd) {
+                fetch('/api/transactions', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(txItem)
+                }).catch(() => {});
+              }
             } catch {
               // ignore storage error
             }
@@ -5258,17 +5511,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const reward = order.reward;
-    const newBalance = Math.round((currentUser.walletBalance + reward) * 100) / 100;
-    const newTotalEarnings = Math.round((currentUser.totalEarnings + reward) * 100) / 100;
+    let newBalance = Math.round((currentUser.walletBalance + reward) * 100) / 100;
+    let newTotalEarnings = Math.round((currentUser.totalEarnings + reward) * 100) / 100;
 
     const nextOrderIndex = currentUser.currentOrderIndex + 1;
+    const nextCompletedOrderIds = [...(currentUser.completedOrderIds || []), orderId];
+    const requiredOrderCount = getUserRequiredOrderCount(currentUser);
 
-    const updatedUser: User = {
+    let updatedUser: User = {
       ...currentUser,
       walletBalance: newBalance,
       totalEarnings: newTotalEarnings,
       currentOrderIndex: nextOrderIndex,
-      completedOrderIds: [...(currentUser.completedOrderIds || []), orderId],
+      completedOrderIds: nextCompletedOrderIds,
       lastOrderCompletedAt: new Date().toISOString()
     };
 
@@ -5283,7 +5538,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       description: `Task complete: Order ${orderId} "${order.productName}" successfully processed. Reward commission of ${reward} ETB credited.`
     };
 
+    const newTxs: Transaction[] = [orderTx];
+    let releasedInviteAmount = 0;
+
+    if (nextCompletedOrderIds.length >= requiredOrderCount) {
+      const released = await releasePendingInviteEarningsForPhone(currentUser.phoneNumber);
+      if (released.releasedAmount > 0) {
+        releasedInviteAmount = released.releasedAmount;
+        newBalance = Math.round((newBalance + released.releasedAmount) * 100) / 100;
+        newTotalEarnings = Math.round((newTotalEarnings + released.releasedAmount) * 100) / 100;
+        updatedUser = {
+          ...updatedUser,
+          walletBalance: newBalance,
+          totalEarnings: newTotalEarnings,
+          referralCount: (currentUser.referralCount || 0) + released.releasedCount,
+          referralEarnings: Math.round(((currentUser.referralEarnings || 0) + released.releasedAmount) * 100) / 100,
+          pendingInviteEarnings: 0,
+        };
+        const inviteReleaseTx: Transaction = {
+          id: generateId('INV'),
+          userId: currentUser.id,
+          userPhone: currentUser.phoneNumber,
+          type: 'referral_bonus',
+          amount: released.releasedAmount,
+          status: 'approved',
+          createdAt: new Date().toISOString(),
+          description: `Invitation earnings released: +${released.releasedAmount.toLocaleString()} ETB from ${released.releasedCount} invitation(s) added to your wallet after completing all assigned orders.`,
+        };
+        newTxs.unshift(inviteReleaseTx);
+        void sendUniqueAppNotification(`invite-release:${inviteReleaseTx.id}`, {
+          title: 'Invitation Earnings Added to Wallet',
+          body: `${released.releasedAmount.toLocaleString()} ETB from your completed invitations has been added to your GOM wallet!`,
+          tag: `invite-release-${inviteReleaseTx.id}`,
+        });
+      }
+    }
+
     localStorage.removeItem(`gom_cart_${currentUser.id}_${orderId}`);
+
+    const inviteReleaseNote =
+      releasedInviteAmount > 0
+        ? ` Plus +${releasedInviteAmount.toLocaleString()} ETB invitation earnings added to your wallet!`
+        : '';
 
     try {
       await fetch('/api/users', {
@@ -5291,24 +5587,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updatedUser)
       });
-      await fetch('/api/transactions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(orderTx)
-      });
+      for (const txItem of newTxs) {
+        await fetch('/api/transactions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(txItem)
+        });
+      }
 
-      await logAudit(currentUser.id, currentUser.phoneNumber, 'COMPLETE_ORDER', `Completed Order ${orderId}. Commission: ${reward} ETB.`);
+      await logAudit(currentUser.id, currentUser.phoneNumber, 'COMPLETE_ORDER', `Completed Order ${orderId}. Commission: ${reward} ETB.${inviteReleaseNote}`);
 
       const updatedUsers = users.map(u => u.id === currentUser.id ? updatedUser : u);
       setUsers(updatedUsers);
       localStorage.setItem('gom_users', JSON.stringify(updatedUsers));
       setCurrentUser(updatedUser);
 
-      const updatedTxs = [orderTx, ...transactions];
+      const updatedTxs = [...newTxs, ...transactions];
       setTransactions(updatedTxs);
       localStorage.setItem('gom_transactions', JSON.stringify(updatedTxs));
 
-      return { success: true, message: `Order ${orderId} successfully completed! ${reward} ETB commission added to your wallet.` };
+      return { success: true, message: `Order ${orderId} successfully completed! ${reward} ETB commission added to your wallet.${inviteReleaseNote}` };
     } catch (e) {
       console.error("Error submitting order, falling back to local storage:", e);
       
@@ -5317,11 +5615,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.setItem('gom_users', JSON.stringify(updatedUsers));
       setCurrentUser(updatedUser);
 
-      const updatedTxs = [orderTx, ...transactions];
+      const updatedTxs = [...newTxs, ...transactions];
       setTransactions(updatedTxs);
       localStorage.setItem('gom_transactions', JSON.stringify(updatedTxs));
 
-      return { success: true, message: `Order ${orderId} successfully completed (Offline Fallback)! ${reward} ETB commission added to your wallet.` };
+      return { success: true, message: `Order ${orderId} successfully completed (Offline Fallback)! ${reward} ETB commission added to your wallet.${inviteReleaseNote}` };
     }
   };
 
@@ -6837,6 +7135,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       generateAdminGiftCode,
       deleteAdminGiftCode,
       redeemGiftCode,
+      creditInviteGiftReward,
       createGiftCard,
       unlockCodes,
       generateUnlockCode,

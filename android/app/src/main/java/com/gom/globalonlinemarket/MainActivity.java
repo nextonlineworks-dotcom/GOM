@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(AppNotificationsPlugin.class);
         registerPlugin(DevicePasskeyPlugin.class);
+        registerPlugin(InviteSharePlugin.class);
         super.onCreate(savedInstanceState);
 
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;

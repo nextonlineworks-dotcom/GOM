@@ -47,6 +47,7 @@ export interface User {
   referredBy?: string; // phone number or user ID of the referrer
   referralCount?: number; // number of successful referrals
   referralEarnings?: number; // total earned from referrals
+  pendingInviteEarnings?: number; // locked invitation earnings released into wallet once assigned orders are completed
   cycleProductOverrides?: { id: number; productName: string; productImage: string }[];
   lastOrderCompletedAt?: string; // ISO string representing when the last order task was completed
   deviceId?: string; // unique device identifier to prevent multiple accounts per device
