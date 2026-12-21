@@ -20,6 +20,14 @@ import { MyTab } from './components/MyTab';
 import { AdminConsole } from './components/AdminConsole';
 import { BankLogoBadge, RemoteIcon } from './components/RemoteImage';
 import { getUserMinWithdrawETB, getUserRequiredOrderCount } from './utils/materialModes';
+import {
+  WebsiteApkMeta,
+  fetchWebsiteApkMeta,
+  getPlatformEnvironment,
+  startWebsiteApkDownload,
+} from './utils/platform';
+import { formatMegabytes } from './utils/appUpdater';
+import { APK_DOWNLOAD_URL } from './utils/inviteGiftCodeEngine';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Home as HomeIcon, 
@@ -51,7 +59,9 @@ import {
   Check,
   AlertCircle,
   Coins,
-  Landmark
+  Landmark,
+  Smartphone,
+  RefreshCw
 } from 'lucide-react';
 
 const compressImage = (base64Str: string, maxWidth = 800, maxHeight = 800): Promise<string> => {
@@ -223,7 +233,7 @@ const paymentGuideTranslations: Record<string, {
   en: {
     cbeTitle: "Commercial Bank of Ethiopia (CBE) - Official Deposit Guide",
     cbeSteps: [
-      "Verify the official account details shown above: Bank name :- Commercial Bank of Ethiopia | Bank account number:- 1000419524747.",
+      "Recharge the amount needed in the bank account you received from customer service.",
       "Open your CBE Mobile Banking app or dial *889#.",
       "Transfer your desired recharge amount to the active account.",
       "Copy the 12-digit transaction reference ID (usually starts with 'FT' or numeric digits) from your confirmation SMS or receipt.",
@@ -255,7 +265,7 @@ const paymentGuideTranslations: Record<string, {
     ],
     otherTitle: "Local Mobile Money & Bank Agents - Step-by-Step Guide",
     otherSteps: [
-      "Copy our local agent account number or transfer details shown above.",
+      "Recharge the amount needed in the local agent account you received from customer service.",
       "Send your desired deposit amount using your local mobile money (e.g., M-Pesa, EVC) or local bank app.",
       "Copy the exact transaction reference number or transaction ID from your provider's SMS or receipt.",
       "Enter the reference number below, and click 'Submit' for manual verification."
@@ -266,7 +276,7 @@ const paymentGuideTranslations: Record<string, {
   am: {
     cbeTitle: "የኢትዮጵያ ንግድ ባንክ (CBE) - ይፋዊ የደረጃ በደረጃ የማስቀመጫ መመሪያ",
     cbeSteps: [
-      "ከላይ የሚታየውን ይፋዊ የባንክ መረጃ ያረጋግጡ፦ Bank name :- Commercial Bank of Ethiopia | Bank account number:- 1000419524747።",
+      "የሚፈልጉትን የገንዘብ መጠን ከደንበኞች አገልግሎት በተቀበሉት የባንክ ሂሳብ ላይ ያስገቡ።",
       "የCBE ሞባይል ባንኪንግ መተግበሪያን ይክፈቱ ወይም *889# ይደውሉ።",
       "የሚፈልጉትን የማስቀመጫ መጠን ወደ ወኪሉ ያስተላልፉ።",
       "ከተላከ በኋላ ከክፍያ ማረጋገጫ አጭር መልእክት (SMS) ወይም ደረሰኝ ላይ ባለ 12-ባህሪ የማጣቀሻ መለያውን (በ 'FT' የሚጀምር ወይም ቁጥር) ይቅዱ።",
@@ -298,7 +308,7 @@ const paymentGuideTranslations: Record<string, {
     ],
     otherTitle: "የሀገር ውስጥ ሞባይል ገንዘብ እና ባንኮች - የደረጃ በደረጃ መመሪያ",
     otherSteps: [
-      "ከላይ የሚታየውን የሀገር ውስጥ ወኪላችንን ሂሳብ ወይም የማስተላለፊያ መረጃ ይቅዱ።",
+      "የሚፈልጉትን የገንዘብ መጠን ከደንበኞች አገልግሎት በተቀበሉት የሀገር ውስጥ ወኪል ሂሳብ ላይ ያስገቡ።",
       "የአካባቢዎን የሞባይል ገንዘብ (ለምሳሌ M-Pesa, EVC) ወይም ባንክ መተግበሪያ በመጠቀም ገንዘቡን ያስተላልፉ።",
       "ከአቅራቢዎ የክፍያ ማረጋገጫ አጭር መልእክት (SMS) ወይም ደረሰኝ ላይ የማጣቀሻ ቁጥሩን ወይም የግብይት መለያውን ይቅዱ።",
       "የማጣቀሻ ቁጥሩን ከታች ያስገቡ እና በእጅ እንዲረጋገጥ 'Submit' የሚለውን ይጫኑ።"
@@ -309,7 +319,7 @@ const paymentGuideTranslations: Record<string, {
   ar: {
     cbeTitle: "البنك التجاري الإثيوبي (CBE) - دليل الإيداع الرسمي خطوة بخطوة",
     cbeSteps: [
-      "تحقق من بيانات حساب CBE الرسمي النشط أعلاه: Bank name :- Commercial Bank of Ethiopia | Bank account number:- 1000419524747.",
+      "اشحن المبلغ المطلوب إلى الحساب البنكي الذي حصلت عليه من خدمة العملاء.",
       "افتح تطبيق الخدمات المصرفية عبر الهاتف المحمول من CBE، أو اتصل بالرمز *889#.",
       "قم بتحويل مبلغ الشحن المطلوب إلى الحساب النشط.",
       "انسخ معرف مرجع المعاملة المكون من 12 رقمًا (يبدأ عادةً بـ 'FT' أو أرقام فقط) من رسالة التأكيد النصية أو الإيصال.",
@@ -341,7 +351,7 @@ const paymentGuideTranslations: Record<string, {
     ],
     otherTitle: "الخدمات المالية المحلية ووكلاء البنوك - دليل خطوة بخطوة",
     otherSteps: [
-      "انسخ رقم حساب وكيلنا المحلي أو تفاصيل التحويل الموضحة أعلاه.",
+      "اشحن المبلغ المطلوب إلى حساب الوكيل المحلي الذي حصلت عليه من خدمة العملاء.",
       "أرسل مبلغ الإيداع المطلوب باستخدام محفظة الجوال المحلية (مثل M-Pesa، EVC) أو تطبيق البنك المحلي الخاص بك.",
       "انسخ رقم مرجع المعاملة أو معرف المعاملة بالضبط من رسالة التأكيد أو إيصال مزود الخدمة الخاص بك.",
       "أدخل رقم المرجع أدناه، وانقر فوق 'إرسال' للتحقق اليدوي."
@@ -352,7 +362,7 @@ const paymentGuideTranslations: Record<string, {
   zh: {
     cbeTitle: "埃塞俄比亚商业银行 (CBE) - 官方充值步骤指南",
     cbeSteps: [
-      "核对上方显示的官方收款信息：Bank name :- Commercial Bank of Ethiopia | Bank account number:- 1000419524747。",
+      "请将所需金额充值到您从客服获取的银行账户中。",
       "打开您的 CBE 手机银行应用，或拨打 *889#。",
       "将您想要充值的确切金额转账至上述有效账户。",
       "从您的确认短信/回单中复制 12 位交易参考 ID（通常以 'FT' 开头或纯数字）。",
@@ -384,7 +394,7 @@ const paymentGuideTranslations: Record<string, {
     ],
     otherTitle: "本地移动货币和银行代理 - 步骤指南",
     otherSteps: [
-      "复制我们上面显示的本地代理账号或转账详情。",
+      "请将所需金额充值到您从客服获取的本地代理账户中。",
       "使用您本地的移动货币（如 M-Pesa、EVC）或本地银行应用发送您想要充值的金额。",
       "从您的运营商短信或收据中复制准确的交易参考号或交易 ID。",
       "在下方输入参考号，然后点击'提交'以进行人工审核。"
@@ -395,7 +405,7 @@ const paymentGuideTranslations: Record<string, {
   es: {
     cbeTitle: "Banco Comercial de Etiopía (CBE) - Guía Oficial de Depósito Paso a Paso",
     cbeSteps: [
-      "Verifique los datos oficiales mostrados arriba: Bank name :- Commercial Bank of Ethiopia | Bank account number:- 1000419524747.",
+      "Recargue el monto necesario en la cuenta bancaria que recibió de atención al cliente.",
       "Abra su aplicación de banca móvil de CBE, o marque *889#.",
       "Transfiera el monto de recarga deseado a la cuenta activa.",
       "Copie el ID de referencia de transacción de 12 dígitos (generalmente comienza con 'FT' o es numérico) de su SMS o recibo.",
@@ -427,7 +437,7 @@ const paymentGuideTranslations: Record<string, {
     ],
     otherTitle: "Dinero Móvil Local y Agentes Bancarios - Guía Paso a Paso",
     otherSteps: [
-      "Copie el número de cuenta de nuestro agente local o los detalles de transferencia mostrados arriba.",
+      "Recargue el monto necesario en la cuenta del agente local que recibió de atención al cliente.",
       "Envíe el monto de depósito deseado utilizando su dinero móvil local (por ejemplo, M-Pesa, EVC) o la aplicación de su banco local.",
       "Copie el número de referencia de transacción exacto o el ID de transacción del SMS o recibo de su proveedor.",
       "Ingrese el número de referencia a continuación y haga clic en 'Enviar' para verificación manual."
@@ -438,7 +448,7 @@ const paymentGuideTranslations: Record<string, {
   fr: {
     cbeTitle: "Banque Commerciale d'Éthiopie (CBE) - Guide Officiel de Dépôt",
     cbeSteps: [
-      "Vérifiez les coordonnées officielles affichées ci-dessus : Bank name :- Commercial Bank of Ethiopia | Bank account number:- 1000419524747.",
+      "Rechargez le montant nécessaire sur le compte bancaire que vous avez reçu du service client.",
       "Ouvrez votre application de banque mobile CBE, ou composez le *889#.",
       "Transférez le montant de recharge souhaité sur le compte actif.",
       "Copiez l'ID de référence de transaction à 12 chiffres (commence généralement par 'FT' ou numérique) à partir de votre SMS ou reçu.",
@@ -470,7 +480,7 @@ const paymentGuideTranslations: Record<string, {
     ],
     otherTitle: "Portefeuilles Mobiles Locaux & Agents Bancaires - Guide Étape par Étape",
     otherSteps: [
-      "Copiez le numéro de compte de notre agent local ou les détails de transfert affichés ci-dessus.",
+      "Rechargez le montant nécessaire sur le compte de l'agent local que vous avez reçu du service client.",
       "Envoyez le montant de dépôt souhaité en utilisant votre portefeuille mobile local (ex. M-Pesa, EVC) ou votre application bancaire locale.",
       "Copiez le numéro de référence de transaction exact ou l'ID de transaction du SMS ou du reçu de votre fournisseur.",
       "Saisissez le numéro de référence ci-dessous, puis cliquez sur 'Soumettre' pour une vérification manuelle."
@@ -481,7 +491,7 @@ const paymentGuideTranslations: Record<string, {
   sw: {
     cbeTitle: "Commercial Bank of Ethiopia (CBE) - Mwongozo Rasmi wa Kuweka Pesa",
     cbeSteps: [
-      "Thibitisha maelezo rasmi ya akaunti yaliyoonyeshwa hapo juu: Bank name :- Commercial Bank of Ethiopia | Bank account number:- 1000419524747.",
+      "Weka kiasi kinachohitajika kwenye akaunti ya benki uliyopokea kutoka kwa huduma kwa wateja.",
       "Fungua programu yako ya CBE Mobile Banking, au piga *889#.",
       "Tuma kiasi chako cha recharge unachotaka kwa akaunti halisi.",
       "Nakili msimbo wa marejeleo wa muamala wa tarakimu 12 (kawaida huanza na 'FT' au nambari) kutoka kwenye SMS au risiti ya CBE.",
@@ -513,7 +523,7 @@ const paymentGuideTranslations: Record<string, {
     ],
     otherTitle: "Pesa za Simu za Humu Nchini na Mawakala wa Benki - Mwongozo wa Hatua kwa Hatua",
     otherSteps: [
-      "Nakili nambari ya akaunti ya msimamizi wetu wa nchini au maelezo ya kutuma pesa yaliyoonyeshwa hapo juu.",
+      "Weka kiasi kinachohitajika kwenye akaunti ya wakala wa humu nchini uliyopokea kutoka kwa huduma kwa wateja.",
       "Tuma kiasi unachotaka kuweka ukitumia huduma ya pesa kwenye simu ya humu nchini (mfano M-Pesa, EVC) au programu ya benki ya nchini.",
       "Nakili nambari kamili ya marejeleo ya muamala au ID ya muamala kutoka kwenye SMS au risiti ya mtoa huduma wako.",
       "Weka nambari ya marejeleo hapa chini, na bonyeza 'Wasilisha' kwa uthibitishaji wa mikono."
@@ -524,7 +534,7 @@ const paymentGuideTranslations: Record<string, {
   so: {
     cbeTitle: "Bangiga Ganacsiga ee Itoobiya (CBE) - Hagaha Rasmiga ah ee Dhigashada",
     cbeSteps: [
-      "Xaqiiji faahfaahinta rasmiga ah ee sare ku cad: Bank name :- Commercial Bank of Ethiopia | Bank account number:- 1000419524747.",
+      "Ku shub qadarka loo baahan yahay koontada bangiga ee aad ka heshay adeegga macaamiisha.",
       "Fur app-ka CBE Mobile Banking, ama wac *889#.",
       "U wareeji lacagta aad rabto inaad ku shubato koontada firfircoon.",
       "Koobi garee 12-ka lambar ee tixraaca muamala-ka (badanaa wuxuu ku bilaabmaa 'FT' ama lambar) ee SMS-ka xaqiijinta ama rasiidhkaaga.",
@@ -556,7 +566,7 @@ const paymentGuideTranslations: Record<string, {
     ],
     otherTitle: "Lacagaha Mobile-ka ee Deegaanka & Wakiilada Bangiyada - Hagaha Tallaabo-Tallaabo ah",
     otherSteps: [
-      "Koobi garee lambarka xisaabta wakiilkayaga deegaanka ama faahfaahinta wareejinta ee kor ku xusan.",
+      "Ku shub qadarka loo baahan yahay koontada wakiilka deegaanka ee aad ka heshay adeegga macaamiisha.",
       "U dir qadarka aad rabto inaad ku shubato adoo isticmaalaya lacagta mobile-ka ee deegaankaaga (tusaale M-Pesa, EVC) ama app-ka bangigaaga deegaanka.",
       "Koobi garee lambarka tixraaca muamala-ka ee saxda ah ama ID-ga muamala-ka ee ka yimid SMS-ka ama rasiidhka bixiyahaaga.",
       "Geli lambarka tixraaca hoose, dabadeedna guji 'Gudbi' si loo xaqiijiyo gacanta."
@@ -567,7 +577,7 @@ const paymentGuideTranslations: Record<string, {
   pt: {
     cbeTitle: "Banco Comercial da Etiópia (CBE) - Guia Oficial de Depósito",
     cbeSteps: [
-      "Verifique os dados da conta oficial exibidos acima: Bank name :- Commercial Bank of Ethiopia | Bank account number:- 1000419524747.",
+      "Recarregue o valor necessário na conta bancária que você recebeu do atendimento ao cliente.",
       "Abra seu aplicativo de mobile banking do CBE ou disque *889#.",
       "Transfira o valor de recarga desejado para a conta ativa.",
       "Copie o ID de referência de 12 dígitos da transação (geralmente começa com 'FT' ou numérico) do seu SMS ou recibo do CBE.",
@@ -599,7 +609,7 @@ const paymentGuideTranslations: Record<string, {
     ],
     otherTitle: "Carteiras Digitais Locais e Agentes Bancários - Guia Passo a Passo",
     otherSteps: [
-      "Copie o número da conta do nosso agente local ou os detalhes de transferência exibidos acima.",
+      "Recarregue o valor necessário na conta do agente local que você recebeu do atendimento ao cliente.",
       "Envie o valor de depósito desejado usando sua carteira digital local (ex: M-Pesa, EVC) ou aplicativo do seu banco local.",
       "Copie o número de referência da transação exato ou ID da transação do SMS ou recibo do seu provedor.",
       "Insira o número de referência abaixo e clique em 'Enviar' para verificação manual."
@@ -871,39 +881,62 @@ function AppContent() {
     }
   }, [currentUser?.id, currentUser?.role, currentUser?.phoneNumber]);
 
-  // PWA & Installation states
+  // Platform & Installation states (Android web -> APK only; iPhone -> Web & Shortcut allowed)
+  const platformEnv = React.useMemo(() => getPlatformEnvironment(), []);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
-  const [isAlreadyInstalled, setIsAlreadyInstalled] = useState(false);
+  const [isIOS, setIsIOS] = useState(platformEnv.isIOS);
+  const [isAlreadyInstalled, setIsAlreadyInstalled] = useState(
+    platformEnv.isNativeApp || platformEnv.isStandalonePWA
+  );
+  const [androidGateOpen, setAndroidGateOpen] = useState(false);
+  const [androidGateContext, setAndroidGateContext] = useState<'recharge' | 'withdraw' | 'orders' | 'general'>('general');
+  const [apkBannerBusy, setApkBannerBusy] = useState(false);
+  const [apkBannerFeedback, setApkBannerFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
+  const [apkBannerMeta, setApkBannerMeta] = useState<WebsiteApkMeta | null>(null);
 
   React.useEffect(() => {
-    // 1. Check if already running in standalone mode (installed PWA) or inside Capacitor native APK
-    const isStandalone = 
-      isNativePlatform() ||
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as any).standalone === true;
-    
-    setIsAlreadyInstalled(isStandalone);
-    
-    if (isStandalone) {
-      return;
-    }
+    setIsIOS(platformEnv.isIOS);
+    setIsAlreadyInstalled(platformEnv.isNativeApp || platformEnv.isStandalonePWA);
 
-    // 2. Detect iOS device
-    const iOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
-    setIsIOS(iOSDevice);
-
-    // 3. Listen for browser install prompt trigger (Chrome/Android/Desktop)
+    // Suppress Chrome's PWA shortcut install prompt on Android so users cannot install
+    // both a browser shortcut and the Android APK.
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e);
-      setShowInstallBanner(true);
+      if (platformEnv.isAndroid || platformEnv.isNativeApp) {
+        setDeferredPrompt(null);
+        if (platformEnv.isAndroidWeb) {
+          setShowInstallBanner(true);
+        }
+        return;
+      }
+      if (!platformEnv.isStandalonePWA) {
+        setDeferredPrompt(e);
+        setShowInstallBanner(true);
+      }
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
 
-    // 4. Show the custom install helper after 3.5 seconds on mobile if not already installed
+    if (platformEnv.isAndroidWeb) {
+      void fetchWebsiteApkMeta().then(setApkBannerMeta);
+      const timer = setTimeout(() => {
+        setShowInstallBanner(true);
+      }, 2200);
+      return () => {
+        window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+        clearTimeout(timer);
+      };
+    }
+
+    // Native Android app or already-installed iPhone Home Screen shortcut: no install banner
+    if (platformEnv.isNativeApp || platformEnv.isStandalonePWA) {
+      return () => {
+        window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      };
+    }
+
+    // iPhone (iOS) or desktop browser tab: show website shortcut install helper
     const timer = setTimeout(() => {
       setShowInstallBanner(true);
     }, 3500);
@@ -912,7 +945,7 @@ function AppContent() {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       clearTimeout(timer);
     };
-  }, []);
+  }, [platformEnv]);
 
   // Emergency unlock check from URL (e.g. ?restore=true or ?unlock=true)
   React.useEffect(() => {
@@ -923,16 +956,32 @@ function AppContent() {
     }
   }, []);
 
+  const handleTriggerAndroidApkDownload = async () => {
+    if (apkBannerBusy) return;
+    setApkBannerBusy(true);
+    setApkBannerFeedback(null);
+    try {
+      const res = await startWebsiteApkDownload();
+      setApkBannerFeedback({
+        tone: res.ok ? 'success' : 'error',
+        message: res.message,
+      });
+    } finally {
+      setApkBannerBusy(false);
+    }
+  };
+
   const handleInstallClick = async () => {
+    if (platformEnv.isAndroid) {
+      await handleTriggerAndroidApkDownload();
+      return;
+    }
     if (deferredPrompt) {
       deferredPrompt.prompt();
       const { outcome } = await deferredPrompt.userChoice;
       console.log(`User installation decision: ${outcome}`);
       setDeferredPrompt(null);
       setShowInstallBanner(false);
-    } else {
-      // General alert if native prompt is not available
-      alert("To install GOM:\n\n1. Tap the browser options/menu button (three dots or share button).\n2. Select 'Add to Home screen' or 'Install'.");
     }
   };
 
@@ -943,6 +992,12 @@ function AppContent() {
   const [prefillRechargeAmount, setPrefillRechargeAmount] = useState(0);
 
   const handleOpenRecharge = (amount: number = 0) => {
+    if (platformEnv.isAndroidWeb) {
+      setApkBannerFeedback(null);
+      setAndroidGateContext('recharge');
+      setAndroidGateOpen(true);
+      return;
+    }
     setPrefillRechargeAmount(amount);
     if (amount > 0) {
       const rate = EXCHANGE_RATES[currency] || 1;
@@ -951,6 +1006,24 @@ function AppContent() {
       setRechargeAmount('');
     }
     setRechargeModalOpen(true);
+  };
+
+  const handleOpenWithdraw = () => {
+    if (platformEnv.isAndroidWeb) {
+      setApkBannerFeedback(null);
+      setAndroidGateContext('withdraw');
+      setAndroidGateOpen(true);
+      return;
+    }
+    setWithdrawModalOpen(true);
+  };
+
+  const handleOpenAndroidOrderGate = () => {
+    if (platformEnv.isAndroidWeb) {
+      setApkBannerFeedback(null);
+      setAndroidGateContext('orders');
+      setAndroidGateOpen(true);
+    }
   };
 
   // Form states for global modals
@@ -1317,8 +1390,217 @@ function AppContent() {
     }
   }, []);
 
+  const androidWebBannerNode = platformEnv.isAndroidWeb && !isAdminView ? (
+    <div className="bg-emerald-950 text-white border-b border-emerald-800 px-3.5 py-2 flex items-center justify-between gap-2 shrink-0 z-30">
+      <div className="flex items-center gap-2 min-w-0">
+        <Smartphone size={14} className="text-amber-300 shrink-0" />
+        <span className="text-[10.5px] font-bold leading-snug text-emerald-50">
+          {platformEnv.isAndroidShortcutPWA
+            ? 'Browser shortcut detected — open the website in Chrome to download the official GOM APK.'
+            : 'Please download the Android APK to get the full system working.'}
+        </span>
+      </div>
+      {platformEnv.isAndroidBrowserTab && (
+        <button
+          type="button"
+          disabled={apkBannerBusy}
+          onClick={() => {
+            setAndroidGateContext('general');
+            setAndroidGateOpen(true);
+            void handleTriggerAndroidApkDownload();
+          }}
+          className="px-2.5 py-1.5 rounded-lg bg-amber-300 hover:bg-amber-200 active:scale-95 text-slate-950 text-[10px] font-black shrink-0 cursor-pointer transition-all disabled:opacity-70"
+        >
+          {apkBannerBusy ? 'Starting...' : 'Get APK'}
+        </button>
+      )}
+    </div>
+  ) : null;
+
+  const platformInstallModalNode = (
+    <AnimatePresence>
+      {(androidGateOpen || (showInstallBanner && (platformEnv.isAndroidWeb || !isAlreadyInstalled))) && (
+        <div
+          className="fixed inset-0 bg-slate-900/60 flex items-end sm:items-center justify-center safe-modal-viewport z-50 backdrop-blur-xs"
+          onClick={() => {
+            setAndroidGateOpen(false);
+            setShowInstallBanner(false);
+          }}
+        >
+          <motion.div
+            initial={{ y: 150, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 150, opacity: 0 }}
+            transition={{ type: 'spring', damping: 25, stiffness: 350 }}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-t-3xl sm:rounded-3xl p-6 max-w-sm w-full space-y-4 border border-slate-100 shadow-2xl relative"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setAndroidGateOpen(false);
+                setShowInstallBanner(false);
+              }}
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer transition-colors"
+              title="Dismiss"
+              aria-label="Close"
+            >
+              <X size={14} />
+            </button>
+
+            <div className="flex gap-3.5 items-center pr-6">
+              <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-[#1C2B2D] to-slate-900 p-1 shadow-md flex items-center justify-center shrink-0">
+                <img src="/gom-logo.svg" alt="GOM" className="w-full h-full object-contain rounded-[12px]" />
+              </div>
+              <div>
+                <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight leading-snug">
+                  {platformEnv.isAndroidShortcutPWA
+                    ? 'Open Website in Chrome'
+                    : platformEnv.isAndroidWeb
+                      ? 'Download Android APK'
+                      : isIOS
+                        ? 'Install GOM Shortcut'
+                        : t('installGomApp')}
+                </h3>
+                <p className="text-[10px] text-amber-600 font-extrabold tracking-wide uppercase mt-0.5">
+                  {platformEnv.isAndroidWeb
+                    ? apkBannerMeta?.available
+                      ? `GOM.apk${apkBannerMeta.versionName ? ` · v${apkBannerMeta.versionName}` : ''}${apkBannerMeta.sizeBytes > 0 ? ` (${formatMegabytes(apkBannerMeta.sizeBytes)})` : ''}`
+                      : 'Official Android App'
+                    : 'GOM'}
+                </p>
+              </div>
+            </div>
+
+            {platformEnv.isAndroidShortcutPWA ? (
+              <div className="space-y-3">
+                <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 text-xs text-amber-950 font-semibold leading-relaxed space-y-2">
+                  <p>
+                    You are opening GOM from an installed browser shortcut. You cannot download the Android APK from inside a shortcut.
+                  </p>
+                  <p className="text-[11px] font-medium text-amber-900">
+                    Please remove this browser shortcut and open the website directly in Chrome to download the official <strong>GOM.apk</strong> for full system access.
+                  </p>
+                  <p className="font-mono text-[10px] bg-white/80 border border-amber-200 rounded-xl px-2.5 py-1.5 break-all select-all text-slate-800">
+                    {APK_DOWNLOAD_URL}
+                  </p>
+                </div>
+              </div>
+            ) : platformEnv.isAndroidWeb ? (
+              <div className="space-y-3">
+                <div className="bg-emerald-50/80 border border-emerald-200/80 rounded-2xl p-3.5 text-xs text-emerald-950 font-semibold leading-relaxed">
+                  {androidGateContext === 'recharge'
+                    ? 'Please download the Android APK to get full system access for recharge and payments.'
+                    : androidGateContext === 'withdraw'
+                      ? 'Please download the Android APK to get full system access for withdrawals and account security.'
+                      : androidGateContext === 'orders'
+                        ? 'Please download the Android APK to get full system access to complete orders and earn rewards.'
+                        : 'Please download the Android APK from the website to get the full system working. Android users only need the APK (not a browser shortcut).'}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={apkBannerBusy}
+                  onClick={() => void handleTriggerAndroidApkDownload()}
+                  className="w-full bg-[#1C2B2D] hover:bg-emerald-950 disabled:opacity-75 text-white font-extrabold py-3.5 rounded-xl shadow-md transition-all text-xs flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  {apkBannerBusy ? (
+                    <>
+                      <RefreshCw size={14} className="animate-spin" />
+                      <span>Starting Download...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download size={14} />
+                      <span>Download GOM.apk</span>
+                    </>
+                  )}
+                </button>
+
+                {apkBannerFeedback && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className={`px-3 py-2.5 rounded-xl text-[11px] font-bold border flex items-start gap-2 ${
+                      apkBannerFeedback.tone === 'success'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-red-50 text-red-700 border-red-200'
+                    }`}
+                  >
+                    {apkBannerFeedback.tone === 'success' ? (
+                      <CheckCircle2 size={13} className="shrink-0 mt-0.5 text-emerald-600" />
+                    ) : (
+                      <AlertCircle size={13} className="shrink-0 mt-0.5 text-red-500" />
+                    )}
+                    <span>{apkBannerFeedback.message}</span>
+                  </div>
+                )}
+              </div>
+            ) : isIOS ? (
+              <div className="bg-amber-50/80 border border-amber-200/50 rounded-2xl p-4 text-[11px] text-amber-950 space-y-2.5">
+                <div className="font-extrabold uppercase tracking-wider text-[9px] text-amber-800 flex items-center gap-1">
+                  <Share size={12} /> {t('iosSafariGuide')}
+                </div>
+                <div className="leading-relaxed space-y-1.5">
+                  <div className="flex items-start gap-1.5">
+                    <span className="font-black text-amber-900">1.</span>
+                    <span>{t('iosStep1')}</span>
+                  </div>
+                  <div className="flex items-start gap-1.5">
+                    <span className="font-black text-amber-900">2.</span>
+                    <span>{t('iosStep2')}</span>
+                  </div>
+                  <div className="flex items-start gap-1.5">
+                    <span className="font-black text-amber-900">3.</span>
+                    <span>{t('iosStep3')}</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => void handleInstallClick()}
+                  className="w-full bg-gradient-to-r from-blue-900 to-slate-900 hover:from-blue-850 hover:to-slate-850 text-white font-extrabold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all text-xs flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Download size={14} /> {t('installAppBtn')}
+                </button>
+                {!deferredPrompt && (
+                  <p className="text-[9px] text-slate-400 text-center leading-relaxed">
+                    {t('pwaManualGuide')}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAndroidGateOpen(false);
+                  setShowInstallBanner(false);
+                }}
+                className="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-2 rounded-lg text-[10px] cursor-pointer transition-colors text-center"
+              >
+                {platformEnv.isAndroidWeb ? 'Close' : t('continueInBrowser')}
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  );
+
   if (!currentUser) {
-    return <AuthScreens />;
+    return (
+      <div className="flex-1 flex flex-col h-full overflow-hidden">
+        {androidWebBannerNode}
+        <div className="flex-1 flex flex-col overflow-y-auto">
+          <AuthScreens />
+        </div>
+        {platformInstallModalNode}
+      </div>
+    );
   }
 
   return (
@@ -1368,6 +1650,8 @@ function AppContent() {
         </div>
       )}
 
+      {androidWebBannerNode}
+
       {/* DYNAMIC SCENE CONTAINER */}
       <div className="flex-1 overflow-y-auto flex flex-col relative">
         <AnimatePresence mode="wait">
@@ -1393,19 +1677,22 @@ function AppContent() {
                 <HomeTab 
                   onNavigateToOrders={() => setActiveTab('orders')}
                   onOpenRechargeModal={() => handleOpenRecharge(0)}
-                  onOpenWithdrawModal={() => setWithdrawModalOpen(true)}
+                  onOpenWithdrawModal={handleOpenWithdraw}
                   onOpenSupportModal={() => setSupportModalOpen(true)}
                 />
               )}
               {activeTab === 'orders' && (
-                <OrdersTab onOpenRechargeModal={(amount) => handleOpenRecharge(amount)} />
+                <OrdersTab
+                  onOpenRechargeModal={(amount) => handleOpenRecharge(amount)}
+                  onRequireAndroidApk={handleOpenAndroidOrderGate}
+                />
               )}
               {activeTab === 'my' && (
                 <MyTab 
                   rechargeModalOpen={rechargeModalOpen}
-                  setRechargeModalOpen={setRechargeModalOpen}
+                  setRechargeModalOpen={(open) => (open ? handleOpenRecharge(0) : setRechargeModalOpen(false))}
                   withdrawModalOpen={withdrawModalOpen}
-                  setWithdrawModalOpen={setWithdrawModalOpen}
+                  setWithdrawModalOpen={(open) => (open ? handleOpenWithdraw() : setWithdrawModalOpen(false))}
                   supportModalOpen={supportModalOpen}
                   setSupportModalOpen={setSupportModalOpen}
                   prefillRechargeAmount={prefillRechargeAmount}
@@ -2922,89 +3209,8 @@ function AppContent() {
         )}
       </AnimatePresence>
 
-      {/* --- PWA INSTALLATION PROMPT / POPUP MODAL --- */}
-      <AnimatePresence>
-        {showInstallBanner && !isAlreadyInstalled && (
-          <div className="fixed inset-0 bg-slate-900/60 flex items-end sm:items-center justify-center safe-modal-viewport z-50 backdrop-blur-xs">
-            <motion.div
-              initial={{ y: 150, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 150, opacity: 0 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-              className="bg-white rounded-t-3xl sm:rounded-3xl p-6 max-w-sm w-full space-y-5 border border-slate-100 shadow-2xl relative"
-            >
-              <button
-                onClick={() => setShowInstallBanner(false)}
-                className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1.5 bg-slate-100 hover:bg-slate-200 rounded-full cursor-pointer transition-colors"
-                title="Dismiss"
-              >
-                <X size={14} />
-              </button>
-
-              {/* App Identity Row */}
-              <div className="flex gap-4 items-center">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-900 to-slate-900 p-0.5 shadow-md flex items-center justify-center shrink-0">
-                  <img src="/gom-logo.svg" alt="GOM" className="w-full h-full object-contain rounded-[14px]" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">{t('installGomApp')}</h3>
-                  <p className="text-[10px] text-amber-600 font-extrabold tracking-wide uppercase mt-0.5">GOM</p>
-                </div>
-              </div>
-
-              {/* Conditional Install CTA or Guide */}
-              {isIOS ? (
-                // iOS Installation Guide
-                <div className="bg-amber-50/80 border border-amber-200/50 rounded-2xl p-4 text-[11px] text-amber-950 space-y-2.5">
-                  <div className="font-extrabold uppercase tracking-wider text-[9px] text-amber-800 flex items-center gap-1">
-                    <span className="animate-pulse">📱</span> {t('iosSafariGuide')}
-                  </div>
-                  <div className="leading-relaxed space-y-1.5">
-                    <div className="flex items-start gap-1.5">
-                      <span className="font-black text-amber-900">1.</span>
-                      <span>{t('iosStep1')}</span>
-                    </div>
-                    <div className="flex items-start gap-1.5">
-                      <span className="font-black text-amber-900">2.</span>
-                      <span>{t('iosStep2')}</span>
-                    </div>
-                    <div className="flex items-start gap-1.5">
-                      <span className="font-black text-amber-900">3.</span>
-                      <span>{t('iosStep3')}</span>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                // Android / Desktop / Chrome installation CTA
-                <div className="space-y-2">
-                  <button
-                    onClick={handleInstallClick}
-                    className="w-full bg-gradient-to-r from-blue-900 to-slate-900 hover:from-blue-850 hover:to-slate-850 text-white font-extrabold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all text-xs flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <Download size={14} className="animate-bounce" /> {t('installAppBtn')}
-                  </button>
-                  
-                  {!deferredPrompt && (
-                    <p className="text-[9px] text-slate-400 text-center leading-relaxed">
-                      {t('pwaManualGuide')}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* Close / Dismiss */}
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setShowInstallBanner(false)}
-                  className="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-2 rounded-lg text-[10px] cursor-pointer transition-colors text-center"
-                >
-                  {t('continueInBrowser')}
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      {/* --- PLATFORM INSTALL / ANDROID APK PROMPT MODAL --- */}
+      {platformInstallModalNode}
 
     </div>
   );

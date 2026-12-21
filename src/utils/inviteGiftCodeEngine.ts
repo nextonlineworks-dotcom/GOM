@@ -4,6 +4,8 @@
  */
 
 import { sha256 } from 'js-sha256';
+import type { Language } from './translations';
+import { getInviteTranslations } from './inviteTranslations';
 
 export const INVITE_BONUS_AMOUNT = 200;
 export const REWARD_UNIT = 'ETB';
@@ -379,52 +381,47 @@ export function verifyGiftBonusCode(
   };
 }
 
-export function buildWebsiteShareMessage(inviterCode: string): string {
+export function buildWebsiteShareMessage(inviterCode: string, language: Language = 'en'): string {
+  const tr = getInviteTranslations(language).shareWebsite;
   return [
-    `Join me on ${APP_NAME} and get a 1,500 ${REWARD_UNIT} registration bonus!`,
-    `App link: ${APK_DOWNLOAD_URL}`,
+    tr.intro,
+    tr.linkLabel(APK_DOWNLOAD_URL),
     '',
-    'How to claim your bonus & invitation:',
-    `1. Open the link above, install ${APP_NAME}, and register to get your 1,500 ${REWARD_UNIT} registration bonus.`,
-    '2. Go to My page and tap Invitation (Gift & Bonus Center).',
-    '3. Under Invited by Someone?, paste my inviter code below.',
-    '4. Tap Verify Inviter Code, then tap Generate 1-Time Gift Code for Inviter.',
-    '5. Tap Send to Inviter (or copy the generated code and send it back to me).',
+    tr.stepsHeader,
+    ...tr.steps,
     '',
-    'My Inviter Code (tap to copy):',
+    tr.codeLabel,
     `\`${inviterCode}\``,
   ].join('\n');
 }
 
-export function buildApkFileShareMessage(inviterCode: string): string {
+export function buildApkFileShareMessage(inviterCode: string, language: Language = 'en'): string {
+  const tr = getInviteTranslations(language).shareApk;
   return [
-    `Install the attached ${APK_FILE_NAME} file to join me on ${APP_NAME} and get a 1,500 ${REWARD_UNIT} registration bonus!`,
+    tr.intro,
     '',
-    'Follow these steps:',
-    `1. Install and open the attached ${APK_FILE_NAME} app.`,
-    `2. Register with your phone number to get your 1,500 ${REWARD_UNIT} registration bonus.`,
-    '3. Go to My page and tap Invitation (Gift & Bonus Center).',
-    '4. Under Invited by Someone?, paste my inviter code below.',
-    '5. Tap Verify Inviter Code, then tap Generate 1-Time Gift Code for Inviter.',
-    '6. Tap Send to Inviter (or copy the generated code and send it back to me).',
+    tr.stepsHeader,
+    ...tr.steps,
     '',
-    'My Inviter Code (tap to copy):',
+    tr.codeLabel,
     `\`${inviterCode}\``,
   ].join('\n');
 }
 
-export function buildReturnGiftShareMessage(giftCode: string, inviterName: string): string {
+export function buildReturnGiftShareMessage(
+  giftCode: string,
+  inviterName: string,
+  language: Language = 'en'
+): string {
   const safeName = sanitizeField(inviterName, 32) || 'friend';
+  const tr = getInviteTranslations(language).shareReturnGift;
   return [
-    `Hi ${safeName}, I installed ${APP_NAME} using your invitation!`,
+    tr.intro(safeName),
     '',
-    `How to claim your ${INVITE_BONUS_AMOUNT} ${REWARD_UNIT} bonus:`,
-    '1. Copy the Gift Bonus Code below.',
-    `2. Open ${APP_NAME}, go to My page, and tap Invitation.`,
-    '3. Paste the code into Gift / Bonus Box and tap Redeem Bonus Code.',
-    '4. Complete your assigned orders to add the bonus to your wallet.',
+    tr.stepsHeader,
+    ...tr.steps,
     '',
-    'My Gift Bonus Code (tap to copy):',
+    tr.codeLabel,
     `\`${giftCode}\``,
   ].join('\n');
 }

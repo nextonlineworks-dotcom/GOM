@@ -23,9 +23,12 @@ import {
   RefreshCw,
   Clock,
   ChevronRight,
+  Download,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getUserRequiredOrderCount } from '../utils/materialModes';
+import { getPlatformEnvironment, startWebsiteApkDownload } from '../utils/platform';
+import { getInviteTranslations } from '../utils/inviteTranslations';
 import {
   APK_DOWNLOAD_URL,
   INVITE_BONUS_AMOUNT,
@@ -58,16 +61,36 @@ interface VerifiedInviterPreview {
 }
 
 export const InviteGiftSection: React.FC = () => {
-  const { currentUser, formatPrice, redeemGiftCode, creditInviteGiftReward } = useApp();
+  const { currentUser, formatPrice, redeemGiftCode, creditInviteGiftReward, language } = useApp();
+  const it = useMemo(() => getInviteTranslations(language), [language]);
 
   const userPhone = (currentUser?.phoneNumber || '').trim();
   const isRegisteredUser = Boolean(currentUser && userPhone);
   const displayName =
     (currentUser?.username || currentUser?.userName || '').trim() ||
-    (userPhone ? `Member ${userPhone.slice(-4)}` : 'GOM Member');
+    (userPhone ? `Member ${userPhone.slice(-4)}` : it.defaultMemberName);
   const requiredOrders = getUserRequiredOrderCount(currentUser);
   const completedOrders = (currentUser?.completedOrderIds || []).length;
   const remainingOrders = Math.max(0, requiredOrders - completedOrders);
+
+  const platformEnv = useMemo(() => getPlatformEnvironment(), []);
+  const [androidApkBusy, setAndroidApkBusy] = useState(false);
+  const [androidApkNote, setAndroidApkNote] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+
+  const handleGateDownloadApk = async () => {
+    if (androidApkBusy) return;
+    setAndroidApkBusy(true);
+    setAndroidApkNote(null);
+    try {
+      const res = await startWebsiteApkDownload();
+      setAndroidApkNote({
+        tone: res.ok ? 'success' : 'error',
+        text: res.message,
+      });
+    } finally {
+      setAndroidApkBusy(false);
+    }
+  };
 
   const [inviteState, setInviteState] = useState<UserInviteState>(() =>
     getUserInviteState(userPhone)
@@ -110,7 +133,7 @@ export const InviteGiftSection: React.FC = () => {
     await incrementInviterCopyCount(userPhone);
     refreshState();
     setCopiedInviterCode(true);
-    setShareFeedback({ tone: 'success', text: 'Inviter code copied to clipboard.' });
+    setShareFeedback({ tone: 'success', text: it.inviterCodeCopied });
     window.setTimeout(() => setCopiedInviterCode(false), 2000);
   };
 
@@ -119,17 +142,15 @@ export const InviteGiftSection: React.FC = () => {
     setShareBusy('link');
     setShareFeedback(null);
     try {
-      const msg = buildWebsiteShareMessage(inviterCode);
-      const res = await shareInviteText(msg, 'Share GOM Invitation Link');
+      const msg = buildWebsiteShareMessage(inviterCode, language);
+      const res = await shareInviteText(msg, it.shareTitleLink);
       setShowShareDialog(false);
       setShareFeedback({
         tone: 'success',
-        text: res.shared
-          ? 'Invitation link ready to share!'
-          : 'Invitation message copied to clipboard.',
+        text: res.shared ? it.shareLinkReady : it.shareLinkCopied,
       });
     } catch {
-      setShareFeedback({ tone: 'error', text: 'Could not open share dialog. Please try copying the code.' });
+      setShareFeedback({ tone: 'error', text: it.shareOpenError });
     } finally {
       setShareBusy('none');
     }
@@ -140,17 +161,15 @@ export const InviteGiftSection: React.FC = () => {
     setShareBusy('apk');
     setShareFeedback(null);
     try {
-      const msg = buildApkFileShareMessage(inviterCode);
-      const res = await shareInviteApkFile(msg, 'Share GOM APK');
+      const msg = buildApkFileShareMessage(inviterCode, language);
+      const res = await shareInviteApkFile(msg, it.shareTitleApk);
       setShowShareDialog(false);
       setShareFeedback({
         tone: 'success',
-        text: res.usedFallback
-          ? 'APK file unavailable on this device. Shared invite link message instead.'
-          : 'GOM.apk and your invitation code are ready to share!',
+        text: res.usedFallback ? it.shareApkFallback : it.shareApkReady,
       });
     } catch {
-      setShareFeedback({ tone: 'error', text: 'Could not prepare APK file for sharing.' });
+      setShareFeedback({ tone: 'error', text: it.shareApkError });
     } finally {
       setShareBusy('none');
     }
@@ -166,22 +185,22 @@ export const InviteGiftSection: React.FC = () => {
 
   const handleVerifyInviterInput = () => {
     if (!isRegisteredUser) {
-      setInviteeError('Please register or sign in with a phone number first.');
+      setInviteeError(it.errSignInFirst);
       return;
     }
     setInviteeError('');
     setVerifiedInviter(null);
     if (!inviterPasteInput.trim()) {
-      setInviteeError('Paste an inviter code or shared invitation message first.');
+      setInviteeError(it.errPasteInviterFirst);
       return;
     }
     const result = verifyInviterCode(inviterPasteInput, userPhone);
     if (result.status === 'InvalidFormat') {
-      setInviteeError(result.reason);
+      setInviteeError(it.errInvalidInviter);
       return;
     }
     if (result.status === 'SelfInviteNotAllowed') {
-      setInviteeError('Self-invitation is not allowed. Please use a friend’s inviter code.');
+      setInviteeError(it.errSelfInvite);
       return;
     }
     setVerifiedInviter({
@@ -210,7 +229,7 @@ export const InviteGiftSection: React.FC = () => {
       });
       refreshState();
       if (!res.ok) {
-        setInviteeError(res.reason || 'One-time code generation is already locked.');
+        setInviteeError(it.errGenAlreadyLocked);
         setVerifiedInviter(null);
         return;
       }
@@ -225,7 +244,7 @@ export const InviteGiftSection: React.FC = () => {
     if (!inviteState.generatedGiftCodeForInviter) return;
     await copyToClipboardSafe(inviteState.generatedGiftCodeForInviter);
     setCopiedGeneratedGift(true);
-    setInviteeShareNote('Gift bonus code copied. Send it back to your inviter.');
+    setInviteeShareNote(it.giftCodeCopiedNote);
     window.setTimeout(() => setCopiedGeneratedGift(false), 2000);
   };
 
@@ -233,14 +252,11 @@ export const InviteGiftSection: React.FC = () => {
     if (!inviteState.generatedGiftCodeForInviter) return;
     const msg = buildReturnGiftShareMessage(
       inviteState.generatedGiftCodeForInviter,
-      inviteState.boundInviterName
+      inviteState.boundInviterName,
+      language
     );
-    const res = await shareInviteText(msg, 'Send Gift Bonus Code to Inviter');
-    setInviteeShareNote(
-      res.shared
-        ? 'Share sheet opened with your Gift Bonus Code.'
-        : 'Message copied! Paste it to your inviter on Telegram or WhatsApp.'
-    );
+    const res = await shareInviteText(msg, it.shareTitleReturnGift);
+    setInviteeShareNote(res.shared ? it.giftShareOpenedNote : it.giftShareCopiedNote);
   };
 
   // Card 4: Gift / Bonus Box (Redeem Invitee Gift Code or Admin Gift Code)
@@ -262,21 +278,21 @@ export const InviteGiftSection: React.FC = () => {
         const usedKeys = getInviteUsedKeys();
         const verified = verifyGiftBonusCode(maybeCryptoGift, userPhone, usedKeys);
         if (verified.status === 'InvalidFormat') {
-          setRedeemFeedback({ tone: 'error', text: verified.reason });
+          setRedeemFeedback({ tone: 'error', text: it.errInvalidGift });
           return;
         }
         if (verified.status === 'SelfReferralNotAllowed') {
-          setRedeemFeedback({ tone: 'error', text: verified.reason });
+          setRedeemFeedback({ tone: 'error', text: it.errSelfGift });
           return;
         }
         if (verified.status === 'NotForThisAccount') {
-          setRedeemFeedback({ tone: 'error', text: verified.reason });
+          setRedeemFeedback({ tone: 'error', text: it.errGiftNotForAccount });
           return;
         }
         if (verified.status === 'AlreadyRedeemed') {
           setRedeemFeedback({
             tone: 'error',
-            text: `Gift code from ${verified.inviteeName} has already been redeemed.`,
+            text: it.errGiftAlreadyRedeemed(verified.inviteeName),
           });
           return;
         }
@@ -290,14 +306,28 @@ export const InviteGiftSection: React.FC = () => {
         refreshState();
 
         if (!res.success) {
-          setRedeemFeedback({ tone: 'error', text: res.message });
+          setRedeemFeedback({
+            tone: 'error',
+            text:
+              res.status === 'already_redeemed'
+                ? it.errGiftAlreadyRedeemed(verified.inviteeName)
+                : res.message || it.errUnableRedeem,
+          });
           return;
         }
 
         setRedeemInput('');
+        const rewardFormatted = (res.amount ?? INVITE_BONUS_AMOUNT).toLocaleString();
         setRedeemFeedback({
           tone: res.status === 'pending' ? 'pending' : 'success',
-          text: res.message,
+          text:
+            res.status === 'pending'
+              ? it.msgGiftLockedPending(
+                  rewardFormatted,
+                  verified.inviteeName,
+                  Math.max(1, remainingOrders)
+                )
+              : it.msgGiftCreditedNow(rewardFormatted, verified.inviteeName),
         });
         return;
       }
@@ -313,7 +343,7 @@ export const InviteGiftSection: React.FC = () => {
     } catch (err: any) {
       setRedeemFeedback({
         tone: 'error',
-        text: err?.message || 'Unable to redeem code. Please try again.',
+        text: err?.message || it.errUnableRedeem,
       });
     } finally {
       setRedeemBusy(false);
@@ -326,6 +356,68 @@ export const InviteGiftSection: React.FC = () => {
     Number(currentUser?.pendingInviteEarnings) || 0
   );
 
+  if (platformEnv.isAndroidWeb) {
+    return (
+      <div className="bg-white rounded-[24px] p-5 border border-emerald-200/80 shadow-xs space-y-4">
+        <div className="flex items-start gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-deep-forest text-amber-300 flex items-center justify-center shrink-0">
+            <Smartphone size={20} />
+          </div>
+          <div className="min-w-0">
+            <h4 className="text-sm font-black text-slate-950 tracking-tight">
+              {platformEnv.isAndroidShortcutPWA ? it.gateShortcutTitle : it.gateApkTitle}
+            </h4>
+            <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+              {platformEnv.isAndroidShortcutPWA ? it.gateShortcutBody : it.gateApkBody}
+            </p>
+          </div>
+        </div>
+
+        {platformEnv.isAndroidShortcutPWA ? (
+          <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-3 text-[11px] font-mono text-slate-800 break-all select-all">
+            {APK_DOWNLOAD_URL}
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={androidApkBusy}
+            onClick={() => void handleGateDownloadApk()}
+            className="w-full min-h-[46px] px-4 py-3 rounded-xl bg-deep-forest hover:bg-emerald-950 disabled:opacity-75 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer transition-all shadow-xs"
+          >
+            {androidApkBusy ? (
+              <>
+                <RefreshCw size={14} className="animate-spin" />
+                <span>{it.gateStartingDownload}</span>
+              </>
+            ) : (
+              <>
+                <Download size={14} />
+                <span>{it.gateDownloadBtn}</span>
+              </>
+            )}
+          </button>
+        )}
+
+        {androidApkNote && (
+          <div
+            className={`rounded-xl p-3 text-[11px] font-bold flex items-start gap-2 border ${
+              androidApkNote.tone === 'success'
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                : 'bg-rose-50 text-rose-700 border-rose-200'
+            }`}
+          >
+            {androidApkNote.tone === 'success' ? (
+              <CheckCircle2 size={14} className="shrink-0 mt-0.5 text-emerald-600" />
+            ) : (
+              <AlertCircle size={14} className="shrink-0 mt-0.5 text-rose-600" />
+            )}
+            <span>{androidApkNote.text}</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {/* CARD 1: Invitation & Gift Bonus Rule Card */}
@@ -336,10 +428,14 @@ export const InviteGiftSection: React.FC = () => {
           </div>
           <div className="min-w-0 flex-1">
             <h4 className="text-sm font-black text-slate-950 tracking-tight">
-              Invitation &amp; Gift Bonus Rules
+              {it.rulesTitle}
             </h4>
             <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-              Earn <strong className="text-slate-950">{INVITE_BONUS_AMOUNT} {REWARD_UNIT}</strong> for each invited friend (strictly 1 time per invited user). Share your code, have them send back their generated Gift Bonus Code, and redeem it below.
+              {it.rulesBodyPrefix}{' '}
+              <strong className="text-slate-950">
+                {INVITE_BONUS_AMOUNT} {REWARD_UNIT}
+              </strong>{' '}
+              {it.rulesBodySuffix}
             </p>
           </div>
         </div>
@@ -347,14 +443,14 @@ export const InviteGiftSection: React.FC = () => {
         <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-3 flex items-start gap-2.5">
           <Lock size={15} className="text-amber-700 shrink-0 mt-0.5" />
           <p className="text-[11px] text-amber-950 font-semibold leading-snug">
-            Invitation earnings stay locked and cannot be added to your wallet or withdrawn until you complete all {requiredOrders} assigned orders. Once completed, they are added to your wallet automatically with a notification.
+            {it.lockedNotice(requiredOrders)}
           </p>
         </div>
 
         <div className="grid grid-cols-3 gap-2 pt-0.5">
           <div className="bg-slate-50 border border-slate-200/70 rounded-xl p-2.5 text-center">
             <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
-              Per Friend
+              {it.statPerFriend}
             </span>
             <span className="block text-xs font-black text-slate-950 tabular-nums mt-0.5">
               {formatPrice(INVITE_BONUS_AMOUNT)}
@@ -362,7 +458,7 @@ export const InviteGiftSection: React.FC = () => {
           </div>
           <div className="bg-amber-50/70 border border-amber-200/70 rounded-xl p-2.5 text-center">
             <span className="block text-[9px] font-bold uppercase tracking-wider text-amber-700">
-              Locked Pending
+              {it.statLockedPending}
             </span>
             <span className="block text-xs font-black text-amber-900 tabular-nums mt-0.5">
               {formatPrice(lockedAmount)}
@@ -370,7 +466,7 @@ export const InviteGiftSection: React.FC = () => {
           </div>
           <div className="bg-emerald-50/70 border border-emerald-200/70 rounded-xl p-2.5 text-center">
             <span className="block text-[9px] font-bold uppercase tracking-wider text-emerald-700">
-              Orders Done
+              {it.statOrdersDone}
             </span>
             <span className="block text-xs font-black text-emerald-900 tabular-nums mt-0.5">
               {completedOrders}/{requiredOrders}
@@ -391,11 +487,9 @@ export const InviteGiftSection: React.FC = () => {
               <Users size={15} />
             </div>
             <div className="text-left min-w-0">
-              <span className="block text-xs font-black leading-tight">My Team</span>
+              <span className="block text-xs font-black leading-tight">{it.myTeam}</span>
               <span className="block text-[10px] font-semibold text-slate-300 truncate">
-                {claimedCount > 0
-                  ? `${claimedCount} invited friend${claimedCount === 1 ? '' : 's'} & gift list`
-                  : 'View invited friends & received gifts'}
+                {claimedCount > 0 ? it.myTeamBtnSubHasFriends(claimedCount) : it.myTeamBtnSubEmpty}
               </span>
             </div>
           </div>
@@ -417,16 +511,14 @@ export const InviteGiftSection: React.FC = () => {
             </div>
             <div>
               <h4 className="text-sm font-black text-slate-950 tracking-tight">
-                Invite Friends &amp; Share APK
+                {it.inviteFriendsTitle}
               </h4>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Share your personal code or the GOM app directly.
-              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">{it.inviteFriendsSub}</p>
             </div>
           </div>
           {isRegisteredUser && inviteState.inviterCodeCopyCount > 0 && (
             <span className="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full shrink-0 tabular-nums">
-              {inviteState.inviterCodeCopyCount} copies
+              {it.copiesBadge(inviteState.inviterCodeCopyCount)}
             </span>
           )}
         </div>
@@ -434,13 +526,13 @@ export const InviteGiftSection: React.FC = () => {
         {!isRegisteredUser ? (
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs text-slate-600 font-medium flex items-center gap-2.5">
             <AlertCircle size={16} className="text-slate-400 shrink-0" />
-            <span>Register or sign in with your phone number to unlock your personal Inviter Code and APK sharing options.</span>
+            <span>{it.registerToUnlockInvite}</span>
           </div>
         ) : (
           <div className="space-y-2.5">
             <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3">
               <span className="block text-[9px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">
-                Your Personal Inviter Code
+                {it.yourInviterCodeLabel}
               </span>
               <p className="font-mono text-[11px] font-bold text-slate-900 break-all select-all leading-relaxed">
                 {inviterCode}
@@ -456,12 +548,12 @@ export const InviteGiftSection: React.FC = () => {
                 {copiedInviterCode ? (
                   <>
                     <Check size={14} className="text-emerald-600" />
-                    <span className="text-emerald-700">Copied</span>
+                    <span className="text-emerald-700">{it.copied}</span>
                   </>
                 ) : (
                   <>
                     <Copy size={14} />
-                    <span>Copy Code</span>
+                    <span>{it.copyCode}</span>
                   </>
                 )}
               </button>
@@ -471,7 +563,7 @@ export const InviteGiftSection: React.FC = () => {
                 className="min-h-[44px] px-3 py-2.5 rounded-xl bg-deep-forest hover:bg-emerald-950 active:scale-[0.98] text-amber-300 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
               >
                 <Share2 size={14} />
-                <span>Share APK &amp; Code</span>
+                <span>{it.shareApkAndCode}</span>
               </button>
             </div>
 
@@ -482,7 +574,7 @@ export const InviteGiftSection: React.FC = () => {
               className="w-full min-h-[42px] px-3 py-2.5 rounded-xl bg-bronze hover:bg-bronze-hover active:scale-[0.99] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
             >
               <Link2 size={14} />
-              <span>{shareBusy === 'link' ? 'Preparing Link...' : 'Share Website Link & Code'}</span>
+              <span>{shareBusy === 'link' ? it.preparingLink : it.shareWebsiteLinkAndCode}</span>
             </button>
 
             {shareFeedback && (
@@ -514,17 +606,15 @@ export const InviteGiftSection: React.FC = () => {
             </div>
             <div>
               <h4 className="text-sm font-black text-slate-950 tracking-tight">
-                Invited by Someone?
+                {it.invitedBySomeoneTitle}
               </h4>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Generate a 1-time Gift Bonus Code for your inviter.
-              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">{it.invitedBySomeoneSub}</p>
             </div>
           </div>
           {inviteState.hasUsedOneTimeGiftGeneration && (
             <span className="text-[9px] font-black uppercase bg-slate-900 text-amber-300 px-2 py-0.5 rounded-full shrink-0 flex items-center gap-1">
               <Lock size={9} />
-              Locked
+              {it.lockedBadge}
             </span>
           )}
         </div>
@@ -534,19 +624,17 @@ export const InviteGiftSection: React.FC = () => {
             <div className="bg-slate-900 text-white rounded-2xl p-3.5 space-y-2">
               <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-amber-300">
                 <Lock size={12} />
-                <span>Locked · 1 Time Only</span>
+                <span>{it.lockedOneTimeHeader}</span>
               </div>
-              <p className="text-[11px] text-slate-200 leading-relaxed">
-                This device or account has already used its one-time invitation code generation.
-              </p>
+              <p className="text-[11px] text-slate-200 leading-relaxed">{it.lockedOneTimeBody}</p>
               {inviteState.boundInviterName && (
                 <div className="pt-2 border-t border-white/15 text-[11px] space-y-0.5">
                   <p className="text-slate-300">
-                    Inviter: <strong className="text-white">{inviteState.boundInviterName}</strong>
+                    {it.inviterLabel}: <strong className="text-white">{inviteState.boundInviterName}</strong>
                   </p>
                   {inviteState.boundInviterPhone && (
                     <p className="text-slate-300 font-mono">
-                      Phone: <strong className="text-white">{inviteState.boundInviterPhone}</strong>
+                      {it.phoneLabel}: <strong className="text-white">{inviteState.boundInviterPhone}</strong>
                     </p>
                   )}
                 </div>
@@ -557,7 +645,7 @@ export const InviteGiftSection: React.FC = () => {
               <div className="space-y-2">
                 <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3">
                   <span className="block text-[9px] font-extrabold uppercase tracking-wider text-blue-700 mb-1">
-                    Your Generated Gift Bonus Code
+                    {it.generatedGiftCodeLabel}
                   </span>
                   <p className="font-mono text-[11px] font-bold text-slate-950 break-all select-all">
                     {inviteState.generatedGiftCodeForInviter}
@@ -571,7 +659,7 @@ export const InviteGiftSection: React.FC = () => {
                     className="min-h-[42px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     {copiedGeneratedGift ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
-                    <span>{copiedGeneratedGift ? 'Copied' : 'Copy Code'}</span>
+                    <span>{copiedGeneratedGift ? it.copied : it.copyCode}</span>
                   </button>
                   <button
                     type="button"
@@ -579,7 +667,7 @@ export const InviteGiftSection: React.FC = () => {
                     className="min-h-[42px] px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Send size={13} />
-                    <span>Send to Inviter</span>
+                    <span>{it.sendToInviter}</span>
                   </button>
                 </div>
 
@@ -593,7 +681,7 @@ export const InviteGiftSection: React.FC = () => {
           </div>
         ) : !isRegisteredUser ? (
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs text-slate-600 font-medium">
-            Sign in with your registered phone number to verify an inviter code.
+            {it.signInToVerify}
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -605,7 +693,7 @@ export const InviteGiftSection: React.FC = () => {
                 setInviteeError('');
                 setVerifiedInviter(null);
               }}
-              placeholder="Paste GOM-INV-... code or full invitation message"
+              placeholder={it.pasteInviterPlaceholder}
               className="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-xl px-3 py-2.5 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none resize-none"
             />
 
@@ -615,21 +703,21 @@ export const InviteGiftSection: React.FC = () => {
               className="w-full min-h-[42px] px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <ShieldCheck size={14} />
-              <span>Verify Inviter Code</span>
+              <span>{it.verifyInviterBtn}</span>
             </button>
 
             {verifiedInviter && (
               <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-2.5">
                 <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-800">
                   <CheckCircle2 size={13} />
-                  <span>Inviter Verified</span>
+                  <span>{it.inviterVerified}</span>
                 </div>
                 <div className="text-xs text-slate-800 space-y-0.5">
                   <p>
-                    Name: <strong className="text-slate-950">{verifiedInviter.inviterName}</strong>
+                    {it.nameLabel}: <strong className="text-slate-950">{verifiedInviter.inviterName}</strong>
                   </p>
                   <p className="font-mono">
-                    Phone: <strong className="text-slate-950">{verifiedInviter.inviterPhone}</strong>
+                    {it.phoneLabel}: <strong className="text-slate-950">{verifiedInviter.inviterPhone}</strong>
                   </p>
                 </div>
                 <button
@@ -643,7 +731,7 @@ export const InviteGiftSection: React.FC = () => {
                   ) : (
                     <Lock size={13} />
                   )}
-                  <span>Generate 1-Time Gift Code for Inviter</span>
+                  <span>{it.generateOneTimeGiftBtn}</span>
                 </button>
               </div>
             )}
@@ -667,16 +755,14 @@ export const InviteGiftSection: React.FC = () => {
             </div>
             <div>
               <h4 className="text-sm font-black uppercase tracking-tight text-white leading-tight">
-                Gift / Bonus Box
+                {it.giftBoxTitle}
               </h4>
-              <p className="text-[10px] font-semibold text-amber-100">
-                Redeem received GOM-GIFT-... or promo codes
-              </p>
+              <p className="text-[10px] font-semibold text-amber-100">{it.giftBoxSub}</p>
             </div>
           </div>
           {claimedCount > 0 && (
             <span className="text-[10px] font-black bg-white text-amber-800 px-2.5 py-1 rounded-full shrink-0 tabular-nums shadow-xs">
-              {claimedCount} Claimed
+              {it.claimedBadge(claimedCount)}
             </span>
           )}
         </div>
@@ -689,7 +775,7 @@ export const InviteGiftSection: React.FC = () => {
               setRedeemInput(e.target.value);
               setRedeemFeedback(null);
             }}
-            placeholder="Paste GOM-GIFT-... code (or full message) or admin gift code"
+            placeholder={it.redeemPlaceholder}
             className="w-full bg-white/15 border border-white/30 text-white placeholder:text-amber-100/75 font-mono font-bold text-xs px-3 py-2.5 rounded-xl focus:outline-none focus:border-white resize-none"
           />
           <button
@@ -701,10 +787,10 @@ export const InviteGiftSection: React.FC = () => {
             {redeemBusy ? (
               <>
                 <RefreshCw size={14} className="animate-spin" />
-                <span>Verifying...</span>
+                <span>{it.verifying}</span>
               </>
             ) : (
-              <span>Redeem Bonus Code</span>
+              <span>{it.redeemBonusBtn}</span>
             )}
           </button>
         </div>
@@ -734,9 +820,9 @@ export const InviteGiftSection: React.FC = () => {
         {inviteState.claimedRewards.length > 0 && (
           <div className="bg-black/15 border border-white/15 rounded-2xl p-3 space-y-2">
             <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-amber-100">
-              <span>Invitation Rewards</span>
+              <span>{it.invitationRewardsHeader}</span>
               {remainingOrders > 0 && lockedAmount > 0 && (
-                <span>Finish {remainingOrders} more order{remainingOrders === 1 ? '' : 's'}</span>
+                <span>{it.finishMoreOrders(remainingOrders)}</span>
               )}
             </div>
             <div className="space-y-1.5 max-h-40 overflow-y-auto">
@@ -758,7 +844,7 @@ export const InviteGiftSection: React.FC = () => {
                         : 'bg-amber-200 text-amber-950'
                     }`}
                   >
-                    {entry.status === 'credited' ? 'In Wallet' : 'Locked'}
+                    {entry.status === 'credited' ? it.statusInWallet : it.statusLocked}
                   </span>
                 </div>
               ))}
@@ -783,17 +869,15 @@ export const InviteGiftSection: React.FC = () => {
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h4 className="text-base font-black text-slate-950">Share APK &amp; Code</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Choose how you want to invite your friend.
-                  </p>
+                  <h4 className="text-base font-black text-slate-950">{it.shareDialogTitle}</h4>
+                  <p className="text-xs text-slate-500 mt-0.5">{it.shareDialogSub}</p>
                 </div>
                 <button
                   type="button"
                   disabled={shareBusy !== 'none'}
                   onClick={() => setShowShareDialog(false)}
                   className="p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 cursor-pointer"
-                  aria-label="Close"
+                  aria-label={it.closeLabel}
                 >
                   <X size={16} />
                 </button>
@@ -810,12 +894,8 @@ export const InviteGiftSection: React.FC = () => {
                     <Link2 size={17} />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-black text-slate-950">
-                      Option 1: Share Website Link
-                    </p>
-                    <p className="text-[11px] text-slate-600 mt-0.5 truncate">
-                      {APK_DOWNLOAD_URL}
-                    </p>
+                    <p className="text-xs font-black text-slate-950">{it.option1Title}</p>
+                    <p className="text-[11px] text-slate-600 mt-0.5 truncate">{APK_DOWNLOAD_URL}</p>
                   </div>
                 </button>
 
@@ -829,13 +909,9 @@ export const InviteGiftSection: React.FC = () => {
                     <Smartphone size={17} />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-black text-slate-950">
-                      Option 2: Share Installed APK File
-                    </p>
+                    <p className="text-xs font-black text-slate-950">{it.option2Title}</p>
                     <p className="text-[11px] text-slate-600 mt-0.5">
-                      {shareBusy === 'apk'
-                        ? 'Preparing GOM.apk...'
-                        : 'Sends GOM.apk directly with your invite code'}
+                      {shareBusy === 'apk' ? it.preparingApk : it.option2Sub}
                     </p>
                   </div>
                 </button>
@@ -867,10 +943,10 @@ export const InviteGiftSection: React.FC = () => {
                   </div>
                   <div className="min-w-0">
                     <h4 className="text-base font-black text-slate-950 tracking-tight leading-tight">
-                      My Team
+                      {it.myTeam}
                     </h4>
                     <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
-                      Successfully invited friends &amp; received gifts
+                      {it.myTeamModalSub}
                     </p>
                   </div>
                 </div>
@@ -878,7 +954,7 @@ export const InviteGiftSection: React.FC = () => {
                   type="button"
                   onClick={() => setShowMyTeam(false)}
                   className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 cursor-pointer shrink-0"
-                  aria-label="Close My Team"
+                  aria-label={it.closeMyTeamLabel}
                 >
                   <X size={16} />
                 </button>
@@ -888,7 +964,7 @@ export const InviteGiftSection: React.FC = () => {
                 <div className="grid grid-cols-3 gap-2">
                   <div className="bg-slate-50 border border-slate-200/70 rounded-xl p-2.5 text-center">
                     <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                      Team
+                      {it.statTeam}
                     </span>
                     <span className="block text-sm font-black text-slate-950 tabular-nums mt-0.5">
                       {claimedCount}
@@ -896,7 +972,7 @@ export const InviteGiftSection: React.FC = () => {
                   </div>
                   <div className="bg-amber-50/70 border border-amber-200/70 rounded-xl p-2.5 text-center">
                     <span className="block text-[9px] font-bold uppercase tracking-wider text-amber-700">
-                      Locked
+                      {it.statLocked}
                     </span>
                     <span className="block text-xs font-black text-amber-900 tabular-nums mt-0.5">
                       {formatPrice(lockedAmount)}
@@ -904,7 +980,7 @@ export const InviteGiftSection: React.FC = () => {
                   </div>
                   <div className="bg-emerald-50/70 border border-emerald-200/70 rounded-xl p-2.5 text-center">
                     <span className="block text-[9px] font-bold uppercase tracking-wider text-emerald-700">
-                      In Wallet
+                      {it.statInWallet}
                     </span>
                     <span className="block text-xs font-black text-emerald-900 tabular-nums mt-0.5">
                       {formatPrice(inviteState.creditedInviteEarnings)}
@@ -917,20 +993,20 @@ export const InviteGiftSection: React.FC = () => {
                     <div className="w-11 h-11 rounded-2xl bg-slate-200/70 text-slate-400 flex items-center justify-center mx-auto">
                       <Users size={20} />
                     </div>
-                    <p className="text-xs font-black text-slate-800">No invited friends yet</p>
+                    <p className="text-xs font-black text-slate-800">{it.noInvitedYet}</p>
                     <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Share your inviter code, then redeem your friend&apos;s Gift Bonus Code in the Gift / Bonus Box to add them to your team and receive {INVITE_BONUS_AMOUNT} {REWARD_UNIT}.
+                      {it.noInvitedHint(INVITE_BONUS_AMOUNT, REWARD_UNIT)}
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between px-0.5">
                       <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                        Received Gift List ({claimedCount})
+                        {it.receivedGiftListTitle(claimedCount)}
                       </span>
                       {remainingOrders > 0 && lockedAmount > 0 && (
                         <span className="text-[10px] font-bold text-amber-700">
-                          {remainingOrders} order{remainingOrders === 1 ? '' : 's'} left to unlock
+                          {it.ordersLeftToUnlock(remainingOrders)}
                         </span>
                       )}
                     </div>
@@ -961,10 +1037,10 @@ export const InviteGiftSection: React.FC = () => {
                             </div>
                             <div className="min-w-0">
                               <p className="text-xs font-black text-slate-900 truncate">
-                                {entry.inviteeName || 'GOM Member'}
+                                {entry.inviteeName || it.defaultMemberName}
                               </p>
                               <p className="text-[10px] font-semibold text-slate-500 font-mono truncate">
-                                {phoneTail ? `•••${phoneTail}` : 'Verified Member'}
+                                {phoneTail ? `•••${phoneTail}` : it.verifiedMember}
                                 {dateLabel ? ` · ${dateLabel}` : ''}
                               </p>
                             </div>
@@ -981,7 +1057,7 @@ export const InviteGiftSection: React.FC = () => {
                                   : 'bg-amber-100 text-amber-800'
                               }`}
                             >
-                              {isCredited ? 'In Wallet' : 'Locked'}
+                              {isCredited ? it.statusInWallet : it.statusLocked}
                             </span>
                           </div>
                         </div>

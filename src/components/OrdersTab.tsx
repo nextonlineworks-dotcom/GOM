@@ -31,8 +31,11 @@ import {
   KeyRound
 } from 'lucide-react';
 
+import { getPlatformEnvironment } from '../utils/platform';
+
 interface OrdersTabProps {
   onOpenRechargeModal: (prefillAmount?: number) => void;
+  onRequireAndroidApk?: () => void;
 }
 
 // Selling count per order (unique for each order, higher than 100k and less than 1M)
@@ -80,7 +83,8 @@ const ORDER_MARKETPLACES: Record<number, string> = {
   15: 'Alibaba',
 };
 
-export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal }) => {
+export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal, onRequireAndroidApk }) => {
+  const isAndroidWeb = React.useMemo(() => getPlatformEnvironment().isAndroidWeb, []);
   const { 
     currentUser, 
     orders, 
@@ -162,6 +166,12 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal }) => 
   };
 
   const handleCompleteOrder = (orderId: number, reward: number) => {
+    if (isAndroidWeb) {
+      if (onRequireAndroidApk) {
+        onRequireAndroidApk();
+      }
+      return;
+    }
     setProcessingId(orderId);
     
     // Add a tiny realistic visual processing timeout
@@ -178,6 +188,12 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal }) => 
 
   // Handler for Reset Cycle button: Double-tap / double-click activates the admin order code system
   const openCodeActivationModal = () => {
+    if (isAndroidWeb) {
+      if (onRequireAndroidApk) {
+        onRequireAndroidApk();
+      }
+      return;
+    }
     setShowOrderCodeModal(true);
     setOrderCodeError('');
     setOrderCodeSuccess('');

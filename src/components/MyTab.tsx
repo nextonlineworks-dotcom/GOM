@@ -9,13 +9,21 @@ import { Transaction } from '../types';
 import { useTranslation, formatUserPhoneId, formatPhoneNumbersInText, maskAccountNumber } from '../utils/translations';
 import { getUserUniqueCode } from '../utils/security';
 import { useAppUpdater } from '../context/UpdateContext';
-import { formatMegabytes, isAndroidNativeApp } from '../utils/appUpdater';
+import { formatMegabytes } from '../utils/appUpdater';
+import {
+  WebsiteApkMeta,
+  fetchWebsiteApkMeta,
+  getPlatformEnvironment,
+  startWebsiteApkDownload,
+} from '../utils/platform';
+import { APK_DOWNLOAD_URL } from '../utils/inviteGiftCodeEngine';
 import { useNotifications } from '../context/NotificationContext';
 import { useRemoteImages } from '../context/RemoteImagesContext';
 import { BankLogoBadge, RemoteIcon } from './RemoteImage';
 import { InviteGiftSection } from './InviteGiftSection';
 import { getPendingInviteEarningsForPhone } from '../utils/inviteStorage';
 import { INVITE_BONUS_AMOUNT } from '../utils/inviteGiftCodeEngine';
+import { getInviteTranslations } from '../utils/inviteTranslations';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   User as UserIcon, 
@@ -54,6 +62,7 @@ import {
   Plus,
   Download,
   Smartphone,
+  Share,
   Bell,
   Fingerprint,
   Eye,
@@ -293,108 +302,34 @@ export const MyTab: React.FC<MyTabProps> = ({
   const [notifFeedback, setNotifFeedback] = useState<{ tone: 'success' | 'neutral'; message: string } | null>(null);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [passkeyFeedback, setPasskeyFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
-  const isWebBrowser = !isAndroidNativeApp();
+  const platformEnv = useMemo(() => getPlatformEnvironment(), []);
   const [apkDownloading, setApkDownloading] = useState(false);
-  const [apkMeta, setApkMeta] = useState<{ available: boolean; versionName: string; sizeBytes: number } | null>(null);
+  const [apkMeta, setApkMeta] = useState<WebsiteApkMeta | null>(null);
   const [apkFeedback, setApkFeedback] = useState<{ tone: 'success' | 'error' | 'neutral'; message: string } | null>(null);
+  const [showIosShortcutGuide, setShowIosShortcutGuide] = useState(false);
   const { getImageEntry: getRemoteImageEntry } = useRemoteImages();
   const [failedAccountBannerUrl, setFailedAccountBannerUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isWebBrowser) return;
+    if (!platformEnv.canDownloadApkFromWebsite) return;
     let active = true;
-    const loadMeta = async () => {
-      for (const url of ['/app-release.json', '/api/app-release']) {
-        try {
-          const res = await fetch(url, { method: 'GET', cache: 'no-store' });
-          if (!res.ok) continue;
-          const ct = (res.headers.get('content-type') || '').toLowerCase();
-          if (!ct.includes('application/json')) continue;
-          const data = (await res.json()) as { available?: boolean; versionName?: string; sizeBytes?: number };
-          if (data && data.available) {
-            if (!active) return;
-            setApkMeta({
-              available: true,
-              versionName: String(data.versionName || ''),
-              sizeBytes: Number(data.sizeBytes) || 0,
-            });
-            return;
-          }
-        } catch {
-          // Try next metadata source
-        }
-      }
-      if (active) {
-        setApkMeta({ available: false, versionName: '', sizeBytes: 0 });
-      }
-    };
-    void loadMeta();
+    void fetchWebsiteApkMeta().then((meta) => {
+      if (active) setApkMeta(meta);
+    });
     return () => {
       active = false;
     };
-  }, [isWebBrowser]);
+  }, [platformEnv.canDownloadApkFromWebsite]);
 
   const handleDownloadWebsiteApk = async () => {
     if (apkDownloading) return;
     setApkDownloading(true);
     setApkFeedback({ tone: 'neutral', message: 'Starting GOM.apk download...' });
-
-    const candidateUrls = ['/GOM.apk', '/api/download-apk'];
-    let lastError = 'The Android APK is not published on the website yet. Please try again later.';
-
     try {
-      let downloadUrl: string | null = null;
-      for (const url of candidateUrls) {
-        const controller = new AbortController();
-        try {
-          let res = await fetch(url, {
-            method: 'HEAD',
-            cache: 'no-store',
-            signal: controller.signal,
-          });
-          if (res.status === 405 || res.status === 501) {
-            res = await fetch(url, {
-              method: 'GET',
-              cache: 'no-store',
-              signal: controller.signal,
-            });
-            controller.abort();
-          }
-          if (!res.ok) {
-            if (res.status === 502) {
-              lastError = 'Unable to download GOM.apk right now. Please try again shortly.';
-            }
-            continue;
-          }
-          const ct = (res.headers.get('content-type') || '').toLowerCase();
-          if (ct.includes('text/html') || ct.includes('application/json')) {
-            continue;
-          }
-          downloadUrl = url;
-          break;
-        } catch {
-          controller.abort();
-        }
-      }
-
-      if (!downloadUrl) {
-        setApkFeedback({ tone: 'error', message: lastError });
-        return;
-      }
-
-      // Trigger a native same-origin HTTP download (not a blob: URL) so Android Chrome
-      // shows its native download bar with a 1-tap "Open" button right inside the browser.
-      const link = document.createElement('a');
-      link.href = downloadUrl;
-      link.download = 'GOM.apk';
-      link.rel = 'noopener';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-
+      const res = await startWebsiteApkDownload();
       setApkFeedback({
-        tone: 'success',
-        message: 'Download started! Tap "Open" on your browser bar when it finishes to install right away.',
+        tone: res.ok ? 'success' : 'error',
+        message: res.message,
       });
     } catch {
       setApkFeedback({
@@ -891,6 +826,15 @@ export const MyTab: React.FC<MyTabProps> = ({
 
   const handleMyTabRedeem = async () => {
     if (!myTabGiftCodeInput.trim()) return;
+    if (platformEnv.isAndroidWeb) {
+      setMyTabGiftMsg({
+        type: 'error',
+        text: platformEnv.isAndroidShortcutPWA
+          ? 'Browser shortcut detected. Please remove this shortcut and open the website in Chrome to download GOM.apk.'
+          : 'Please download the Android APK to get full system access for gift bonuses.',
+      });
+      return;
+    }
     setMyTabRedeeming(true);
     setMyTabGiftMsg(null);
     try {
@@ -1610,7 +1554,7 @@ export const MyTab: React.FC<MyTabProps> = ({
               </div>
               <div>
                 <span className="text-xs font-black text-slate-800 block">
-                  Invitation
+                  {getInviteTranslations(language).menuTitle}
                 </span>
                 {(() => {
                   const lockedInv = Math.max(
@@ -1619,7 +1563,7 @@ export const MyTab: React.FC<MyTabProps> = ({
                   );
                   return lockedInv > 0 ? (
                     <span className="text-[10px] font-bold text-amber-700 block">
-                      {formatPrice(lockedInv)} locked · Finish orders to unlock
+                      {getInviteTranslations(language).menuLockedSub(formatPrice(lockedInv))}
                     </span>
                   ) : null;
                 })()}
@@ -2009,8 +1953,52 @@ export const MyTab: React.FC<MyTabProps> = ({
             )}
           </div>
 
-          {/* Direct Website APK Download (Web) / In-App Update Check (Android App) */}
-          {isWebBrowser ? (
+          {/* Platform App / Shortcut / Update Card */}
+          {platformEnv.isAndroidShortcutPWA ? (
+            <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 space-y-1.5">
+              <div className="flex items-center gap-2 text-amber-900">
+                <AlertCircle size={15} className="shrink-0 text-amber-700" />
+                <span className="text-xs font-black">Browser Shortcut Detected</span>
+              </div>
+              <p className="text-[11px] font-semibold text-amber-900/90 leading-relaxed">
+                You cannot download GOM.apk from an installed browser shortcut. Please remove this shortcut and open the website directly in Chrome to download the official Android APK.
+              </p>
+              <p className="font-mono text-[10px] bg-white/80 border border-amber-200 rounded-xl px-2.5 py-1.5 break-all select-all text-slate-800">
+                {APK_DOWNLOAD_URL}
+              </p>
+            </div>
+          ) : platformEnv.isIOSBrowserTab ? (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => setShowIosShortcutGuide((prev) => !prev)}
+                className="w-full min-h-[56px] bg-white hover:bg-amber-50/60 text-slate-700 border border-amber-200/80 transition-all p-3.5 rounded-2xl flex items-center justify-between text-left shadow-2xs cursor-pointer group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                    <Share size={14} />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-xs font-black block text-slate-800">
+                      Add GOM Shortcut (iPhone)
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-400 block truncate">
+                      Install website shortcut to your Home Screen
+                    </span>
+                  </div>
+                </div>
+                <ChevronRight size={14} className={`text-slate-400 shrink-0 transition-transform ${showIosShortcutGuide ? 'rotate-90' : ''}`} />
+              </button>
+
+              {showIosShortcutGuide && (
+                <div className="bg-amber-50/80 border border-amber-200/70 rounded-2xl p-3.5 text-[11px] text-amber-950 font-semibold space-y-1.5 leading-relaxed">
+                  <p>1. Tap the <strong>Share</strong> button in Safari.</p>
+                  <p>2. Scroll down and tap <strong>Add to Home Screen</strong>.</p>
+                  <p>3. Tap <strong>Add</strong> to install GOM on your iPhone.</p>
+                </div>
+              )}
+            </div>
+          ) : platformEnv.isIOS && platformEnv.isStandalonePWA ? null : platformEnv.canDownloadApkFromWebsite ? (
             <div className="space-y-1.5">
               <button
                 type="button"
@@ -2156,10 +2144,14 @@ export const MyTab: React.FC<MyTabProps> = ({
                     {activeHistoryPanel === 'bonuses' && localT[language].bonusTransactions}
                     {activeHistoryPanel === 'transactions' && t('completeLedgerLog')}
                     {activeHistoryPanel === 'orders' && t('finishedMatchingTasks')}
-                    {activeHistoryPanel === 'referrals' && 'Invitation & Gift Bonus Center'}
+                    {activeHistoryPanel === 'referrals' && getInviteTranslations(language).centerTitle}
                   </h3>
                   <p className="text-[10px] text-slate-400 font-bold mt-0.5">
-                    {activeHistoryPanel === 'referrals' ? `Earn ${INVITE_BONUS_AMOUNT} ETB per friend · Unlocked after completing all orders` : activeHistoryPanel === 'bonuses' ? localT[language].bonusSub : t('etbAssetsLedger')}
+                    {activeHistoryPanel === 'referrals'
+                      ? getInviteTranslations(language).centerSubtitle(INVITE_BONUS_AMOUNT, 'ETB')
+                      : activeHistoryPanel === 'bonuses'
+                      ? localT[language].bonusSub
+                      : t('etbAssetsLedger')}
                   </p>
                 </div>
                 <button
