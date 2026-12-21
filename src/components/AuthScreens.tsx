@@ -7,6 +7,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { useNotifications } from '../context/NotificationContext';
 import { useTranslation } from '../utils/translations';
+import { getUiTranslations } from '../utils/uiTranslations';
 import LanguageSelector from './LanguageSelector';
 import { motion } from 'motion/react';
 import { Phone, Lock, Eye, EyeOff, KeyRound, ShoppingBag, Landmark, ArrowLeft, Coins, Users, ShieldCheck, PlusCircle, CheckCircle2, ChevronDown, Sparkles, AlertCircle, User, Bell, Fingerprint, Copy, Check, ClipboardPaste } from 'lucide-react';
@@ -912,7 +913,7 @@ export const AuthScreens: React.FC = () => {
                           <Bell size={15} />
                         </div>
                         <span className="block text-xs font-extrabold text-slate-800 truncate">
-                          Allow Push Notifications
+                          {getUiTranslations(language).account.allowPushNotifications}
                         </span>
                       </div>
                       <button
@@ -1079,9 +1080,11 @@ export const AuthScreens: React.FC = () => {
                     <Fingerprint size={18} />
                   </div>
                   <div className="space-y-0.5">
-                    <p className="text-xs font-extrabold text-slate-800">Device Passkey Verification Required</p>
+                    <p className="text-xs font-extrabold text-slate-800">
+                      {getUiTranslations(language).account.passkeyVerifyRequired}
+                    </p>
                     <p className="text-[11px] font-medium text-slate-500 leading-relaxed">
-                      Verify using your phone&apos;s Fingerprint, Face ID, Pattern, or PIN. Device Passkey must be activated inside the app beforehand to recover your account.
+                      {getUiTranslations(language).account.passkeyVerifyDesc}
                     </p>
                   </div>
                 </div>
@@ -1186,7 +1189,7 @@ export const AuthScreens: React.FC = () => {
                         disabled={isLoading}
                         className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer disabled:opacity-50"
                       >
-                        Verify Again &amp; Resend Notification
+                        {getUiTranslations(language).account.verifyAgainResend}
                       </button>
                     </div>
                   ) : (
@@ -1198,12 +1201,12 @@ export const AuthScreens: React.FC = () => {
                       {isLoading ? (
                         <div className="flex items-center gap-2">
                           <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                          <span>Verifying Passkey...</span>
+                          <span>{getUiTranslations(language).account.verifyingPasskey}</span>
                         </div>
                       ) : (
                         <>
                           <Fingerprint size={18} />
-                          <span>Verify with Device Passkey</span>
+                          <span>{getUiTranslations(language).account.verifyWithPasskey}</span>
                         </>
                       )}
                     </button>

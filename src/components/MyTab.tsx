@@ -24,6 +24,7 @@ import { InviteGiftSection } from './InviteGiftSection';
 import { getPendingInviteEarningsForPhone } from '../utils/inviteStorage';
 import { INVITE_BONUS_AMOUNT } from '../utils/inviteGiftCodeEngine';
 import { getInviteTranslations } from '../utils/inviteTranslations';
+import { getUiTranslations } from '../utils/uiTranslations';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   User as UserIcon, 
@@ -830,8 +831,8 @@ export const MyTab: React.FC<MyTabProps> = ({
       setMyTabGiftMsg({
         type: 'error',
         text: platformEnv.isAndroidShortcutPWA
-          ? 'Browser shortcut detected. Please remove this shortcut and open the website in Chrome to download GOM.apk.'
-          : 'Please download the Android APK to get full system access for gift bonuses.',
+          ? getUiTranslations(language).platform.shortcutCardBody
+          : getUiTranslations(language).platform.gateGift,
       });
       return;
     }
@@ -1161,7 +1162,7 @@ export const MyTab: React.FC<MyTabProps> = ({
       }
       window.setTimeout(() => setPasskeyFeedback(null), 5000);
     } catch {
-      setPasskeyFeedback({ tone: 'error', message: 'Unable to update Device Passkey.' });
+      setPasskeyFeedback({ tone: 'error', message: getUiTranslations(language).account.unableUpdatePasskey });
     } finally {
       setPasskeyBusy(false);
     }
@@ -1803,7 +1804,7 @@ export const MyTab: React.FC<MyTabProps> = ({
                 </div>
                 <div className="min-w-0">
                   <span className="text-xs font-black block text-slate-700">
-                    Push Notifications
+                    {getUiTranslations(language).account.pushNotifications}
                   </span>
                   <span className="text-[10px] font-bold text-slate-400 block truncate">
                     {notifEnabled && notifGranted
@@ -1811,7 +1812,7 @@ export const MyTab: React.FC<MyTabProps> = ({
                       : notifPermission === 'denied'
                         ? 'Blocked'
                         : notifPermission === 'unsupported'
-                          ? 'Unavailable'
+                          ? getUiTranslations(language).account.pushUnavailable
                           : notifEnabled
                             ? 'Tap to allow'
                             : 'Off'}
@@ -1904,14 +1905,14 @@ export const MyTab: React.FC<MyTabProps> = ({
                 </div>
                 <div className="min-w-0">
                   <span className="text-xs font-black block text-slate-700">
-                    Device Passkey
+                    {getUiTranslations(language).account.devicePasskey}
                   </span>
                   <span className="text-[10px] font-bold text-slate-400 block truncate">
                     {passkeyBusy
-                      ? 'Verifying device...'
+                      ? getUiTranslations(language).account.verifyingDevice
                       : currentUser.passkeyEnabled
-                        ? 'Active for password recovery'
-                        : 'Activate for password recovery'}
+                        ? getUiTranslations(language).account.passkeyActiveSub
+                        : getUiTranslations(language).account.passkeyInactiveSub}
                   </span>
                 </div>
               </button>
@@ -1958,10 +1959,10 @@ export const MyTab: React.FC<MyTabProps> = ({
             <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 space-y-1.5">
               <div className="flex items-center gap-2 text-amber-900">
                 <AlertCircle size={15} className="shrink-0 text-amber-700" />
-                <span className="text-xs font-black">Browser Shortcut Detected</span>
+                <span className="text-xs font-black">{getUiTranslations(language).platform.shortcutCardTitle}</span>
               </div>
               <p className="text-[11px] font-semibold text-amber-900/90 leading-relaxed">
-                You cannot download GOM.apk from an installed browser shortcut. Please remove this shortcut and open the website directly in Chrome to download the official Android APK.
+                {getUiTranslations(language).platform.shortcutCardBody}
               </p>
               <p className="font-mono text-[10px] bg-white/80 border border-amber-200 rounded-xl px-2.5 py-1.5 break-all select-all text-slate-800">
                 {APK_DOWNLOAD_URL}
@@ -1980,10 +1981,10 @@ export const MyTab: React.FC<MyTabProps> = ({
                   </div>
                   <div className="min-w-0">
                     <span className="text-xs font-black block text-slate-800">
-                      Add GOM Shortcut (iPhone)
+                      {getUiTranslations(language).platform.iosCardTitle}
                     </span>
                     <span className="text-[10px] font-bold text-slate-400 block truncate">
-                      Install website shortcut to your Home Screen
+                      {getUiTranslations(language).platform.iosCardSub}
                     </span>
                   </div>
                 </div>
@@ -1992,9 +1993,9 @@ export const MyTab: React.FC<MyTabProps> = ({
 
               {showIosShortcutGuide && (
                 <div className="bg-amber-50/80 border border-amber-200/70 rounded-2xl p-3.5 text-[11px] text-amber-950 font-semibold space-y-1.5 leading-relaxed">
-                  <p>1. Tap the <strong>Share</strong> button in Safari.</p>
-                  <p>2. Scroll down and tap <strong>Add to Home Screen</strong>.</p>
-                  <p>3. Tap <strong>Add</strong> to install GOM on your iPhone.</p>
+                  <p>{getUiTranslations(language).platform.iosStep1}</p>
+                  <p>{getUiTranslations(language).platform.iosStep2}</p>
+                  <p>{getUiTranslations(language).platform.iosStep3}</p>
                 </div>
               )}
             </div>
@@ -2016,12 +2017,14 @@ export const MyTab: React.FC<MyTabProps> = ({
                   </div>
                   <div className="min-w-0">
                     <span className="text-xs font-black block text-slate-800">
-                      {apkDownloading ? 'Starting Download...' : 'Download Android APK'}
+                      {apkDownloading
+                        ? getUiTranslations(language).platform.startingDownload
+                        : getUiTranslations(language).platform.androidCardTitle}
                     </span>
                     <span className="text-[10px] font-bold text-slate-400 tabular-nums block truncate">
                       {apkMeta?.available
-                        ? `Direct install · GOM.apk${apkMeta.versionName ? ` · v${apkMeta.versionName}` : ''}${apkMeta.sizeBytes > 0 ? ` (${formatMegabytes(apkMeta.sizeBytes)})` : ''}`
-                        : 'Direct install from website · GOM.apk'}
+                        ? `${getUiTranslations(language).platform.androidCardSubDirect} · GOM.apk${apkMeta.versionName ? ` · v${apkMeta.versionName}` : ''}${apkMeta.sizeBytes > 0 ? ` (${formatMegabytes(apkMeta.sizeBytes)})` : ''}`
+                        : getUiTranslations(language).platform.androidCardSubFallback}
                     </span>
                   </div>
                 </div>
@@ -2069,10 +2072,12 @@ export const MyTab: React.FC<MyTabProps> = ({
                   </div>
                   <div className="min-w-0">
                     <span className="text-xs font-black block text-slate-700">
-                      {isCheckingUpdate ? 'Checking for Updates...' : 'Check for Updates'}
+                      {isCheckingUpdate
+                        ? getUiTranslations(language).platform.checkingUpdatesTitle
+                        : getUiTranslations(language).platform.checkUpdatesTitle}
                     </span>
                     <span className="text-[10px] font-bold text-slate-400 tabular-nums block">
-                      Current version v{currentVersion}
+                      {getUiTranslations(language).platform.currentVersion(currentVersion)}
                     </span>
                   </div>
                 </div>
@@ -2716,7 +2721,7 @@ export const MyTab: React.FC<MyTabProps> = ({
                 <div className="pt-2 border-t border-slate-100 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="block text-[9px] font-black uppercase tracking-wider text-slate-400">
-                      Device Passkey (Recovery)
+                      {getUiTranslations(language).account.devicePasskeyRecovery}
                     </label>
                     <span
                       className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
@@ -3033,7 +3038,7 @@ export const MyTab: React.FC<MyTabProps> = ({
 
                             {/* INTERNATIONAL METHODS */}
                             <div className="px-2.5 py-1 text-[8px] font-extrabold text-slate-400 uppercase tracking-widest bg-slate-50 rounded-lg mt-1">
-                              🌐 International / Crypto
+                              🌐 {getUiTranslations(language).withdraw.intCryptoHeader}
                             </div>
                             {INT_WITHDRAW_METHODS.map((bank, index) => (
                               <div

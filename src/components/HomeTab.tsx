@@ -8,6 +8,7 @@ import { useApp } from '../context/AppContext';
 import { useRemoteImages } from '../context/RemoteImagesContext';
 import { RemoteIcon } from './RemoteImage';
 import { useTranslation, formatUserPhoneId } from '../utils/translations';
+import { getUiTranslations } from '../utils/uiTranslations';
 import { getUserUniqueCode } from '../utils/security';
 import { getUserRequiredOrderCount } from '../utils/materialModes';
 import { INITIAL_ANNOUNCEMENTS } from '../utils/mockData';
@@ -1227,7 +1228,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                               {language === 'am' ? 'እስካሁን ምንም የስጦታ ሽልማት አልተወሰደም።' : 'No gift rewards claimed yet.'}
                             </p>
                             <p className="text-[10px] text-slate-400 font-medium mt-1 font-sans">
-                              {language === 'am' ? 'የስጦታ ኮድ ይጠቀሙ ወይም ከላይ ያለውን የዛሬ ምስጢራዊ የስጦታ ሣጥን ይክፈቱ!' : "Redeem a gift code or open today's Mystery Gift Box above!"}
+                              {getUiTranslations(language).homeGiftHint}
                             </p>
                           </div>
                         );

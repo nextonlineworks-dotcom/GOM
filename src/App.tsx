@@ -9,6 +9,7 @@ import { NotificationProvider } from './context/NotificationContext';
 import { UpdateProvider } from './context/UpdateContext';
 import { RemoteImagesProvider } from './context/RemoteImagesContext';
 import { useTranslation, maskAccountNumber } from './utils/translations';
+import { getUiTranslations } from './utils/uiTranslations';
 import { isNativePlatform, useNetworkStatus } from './utils/capacitor';
 import LanguageSelector from './components/LanguageSelector';
 import CurrencySelector from './components/CurrencySelector';
@@ -838,6 +839,7 @@ function AppContent() {
     isAdminDevice
   } = useApp();
   const { t } = useTranslation(language);
+  const uiT = React.useMemo(() => getUiTranslations(language), [language]);
 
   const isEthiopianUser = currentUser && (
     currentUser.phoneNumber?.trim().startsWith('+251') || 
@@ -1396,8 +1398,8 @@ function AppContent() {
         <Smartphone size={14} className="text-amber-300 shrink-0" />
         <span className="text-[10.5px] font-bold leading-snug text-emerald-50">
           {platformEnv.isAndroidShortcutPWA
-            ? 'Browser shortcut detected — open the website in Chrome to download the official GOM APK.'
-            : 'Please download the Android APK to get the full system working.'}
+            ? uiT.platform.bannerShortcutMsg
+            : uiT.platform.bannerAndroidMsg}
         </span>
       </div>
       {platformEnv.isAndroidBrowserTab && (
@@ -1411,7 +1413,7 @@ function AppContent() {
           }}
           className="px-2.5 py-1.5 rounded-lg bg-amber-300 hover:bg-amber-200 active:scale-95 text-slate-950 text-[10px] font-black shrink-0 cursor-pointer transition-all disabled:opacity-70"
         >
-          {apkBannerBusy ? 'Starting...' : 'Get APK'}
+          {apkBannerBusy ? uiT.platform.startingShort : uiT.platform.getApkBtn}
         </button>
       )}
     </div>
@@ -1455,18 +1457,18 @@ function AppContent() {
               <div>
                 <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight leading-snug">
                   {platformEnv.isAndroidShortcutPWA
-                    ? 'Open Website in Chrome'
+                    ? uiT.platform.modalTitleShortcut
                     : platformEnv.isAndroidWeb
-                      ? 'Download Android APK'
+                      ? uiT.platform.modalTitleAndroid
                       : isIOS
-                        ? 'Install GOM Shortcut'
+                        ? uiT.platform.modalTitleIos
                         : t('installGomApp')}
                 </h3>
                 <p className="text-[10px] text-amber-600 font-extrabold tracking-wide uppercase mt-0.5">
                   {platformEnv.isAndroidWeb
                     ? apkBannerMeta?.available
                       ? `GOM.apk${apkBannerMeta.versionName ? ` · v${apkBannerMeta.versionName}` : ''}${apkBannerMeta.sizeBytes > 0 ? ` (${formatMegabytes(apkBannerMeta.sizeBytes)})` : ''}`
-                      : 'Official Android App'
+                      : uiT.platform.officialAndroidApp
                     : 'GOM'}
                 </p>
               </div>
@@ -1476,10 +1478,10 @@ function AppContent() {
               <div className="space-y-3">
                 <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 text-xs text-amber-950 font-semibold leading-relaxed space-y-2">
                   <p>
-                    You are opening GOM from an installed browser shortcut. You cannot download the Android APK from inside a shortcut.
+                    {uiT.platform.shortcutBody1}
                   </p>
                   <p className="text-[11px] font-medium text-amber-900">
-                    Please remove this browser shortcut and open the website directly in Chrome to download the official <strong>GOM.apk</strong> for full system access.
+                    {uiT.platform.shortcutBody2}
                   </p>
                   <p className="font-mono text-[10px] bg-white/80 border border-amber-200 rounded-xl px-2.5 py-1.5 break-all select-all text-slate-800">
                     {APK_DOWNLOAD_URL}
@@ -1490,12 +1492,12 @@ function AppContent() {
               <div className="space-y-3">
                 <div className="bg-emerald-50/80 border border-emerald-200/80 rounded-2xl p-3.5 text-xs text-emerald-950 font-semibold leading-relaxed">
                   {androidGateContext === 'recharge'
-                    ? 'Please download the Android APK to get full system access for recharge and payments.'
+                    ? uiT.platform.gateRecharge
                     : androidGateContext === 'withdraw'
-                      ? 'Please download the Android APK to get full system access for withdrawals and account security.'
+                      ? uiT.platform.gateWithdraw
                       : androidGateContext === 'orders'
-                        ? 'Please download the Android APK to get full system access to complete orders and earn rewards.'
-                        : 'Please download the Android APK from the website to get the full system working. Android users only need the APK (not a browser shortcut).'}
+                        ? uiT.platform.gateOrders
+                        : uiT.platform.gateGeneral}
                 </div>
 
                 <button
@@ -1507,12 +1509,12 @@ function AppContent() {
                   {apkBannerBusy ? (
                     <>
                       <RefreshCw size={14} className="animate-spin" />
-                      <span>Starting Download...</span>
+                      <span>{uiT.platform.startingDownload}</span>
                     </>
                   ) : (
                     <>
                       <Download size={14} />
-                      <span>Download GOM.apk</span>
+                      <span>{uiT.platform.downloadGomApk}</span>
                     </>
                   )}
                 </button>
@@ -1582,7 +1584,7 @@ function AppContent() {
                 }}
                 className="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-2 rounded-lg text-[10px] cursor-pointer transition-colors text-center"
               >
-                {platformEnv.isAndroidWeb ? 'Close' : t('continueInBrowser')}
+                {platformEnv.isAndroidWeb ? uiT.platform.closeBtn : t('continueInBrowser')}
               </button>
             </div>
           </motion.div>
@@ -1820,7 +1822,7 @@ function AppContent() {
                       <div className="w-full pt-4 mt-2 border-t border-slate-100 space-y-3.5 text-left">
                         <div className="space-y-1.5">
                           <label className="block text-[9px] font-black uppercase tracking-wider text-slate-400 text-center">
-                            {language === 'pt' ? 'Código de Verificação do Admin' : 'Admin Verification Code'}
+                            {uiT.recharge.adminVerifyCodeLabel}
                           </label>
                           <div className="flex gap-2">
                             <input
@@ -1857,7 +1859,7 @@ function AppContent() {
                               }}
                               className="bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-400 text-white font-black text-[10px] uppercase tracking-wider px-4 rounded-xl transition-all active:scale-[0.98] shrink-0"
                             >
-                              {inlineVerifyLoading ? '...' : (language === 'pt' ? 'Verificar' : 'Verify')}
+                              {inlineVerifyLoading ? '...' : uiT.recharge.verifyBtn}
                             </button>
                           </div>
                         </div>
@@ -1875,9 +1877,7 @@ function AppContent() {
                         )}
 
                         <p className="text-[10px] text-slate-400 leading-normal text-center font-medium">
-                          {language === 'pt' 
-                            ? 'Insira o código obtido com o administrador para aprovar o pagamento e creditar sua carteira instantaneamente.'
-                            : 'Enter the code obtained from the administrator to approve your payment and credit your wallet instantly.'}
+                          {uiT.recharge.adminVerifyHint}
                         </p>
                       </div>
                     );
@@ -1892,7 +1892,7 @@ function AppContent() {
                       }}
                       className="bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-[10px] uppercase tracking-wider px-6 py-2.5 rounded-xl transition-all"
                     >
-                      {language === 'pt' ? 'Fechar e Verificar Depois' : 'Close & Verify Later'}
+                      {uiT.recharge.closeVerifyLater}
                     </button>
                   </div>
                 </motion.div>
@@ -1908,7 +1908,7 @@ function AppContent() {
                       />
                     </div>
                     <div>
-                      <h3 className="text-base font-black text-slate-800 tracking-tight">{t('ethiopianBankDeposit')}</h3>
+                      <h3 className="text-base font-black text-slate-800 tracking-tight">{uiT.recharge.title}</h3>
                     </div>
                   </div>
 
@@ -1954,7 +1954,7 @@ function AppContent() {
                           {isEth ? (
                             <>
                               <div className="px-2.5 py-1 text-[9px] font-extrabold text-amber-700 uppercase tracking-widest bg-amber-50/80 rounded-lg flex items-center gap-1">
-                                <span>🇪🇹</span> Ethiopia Local Payment Methods
+                                <span>🇪🇹</span> {uiT.recharge.ethLocalHeader}
                               </div>
                               
                               {/* Ethiopia Local Accounts */}
@@ -1990,7 +1990,7 @@ function AppContent() {
                                           <BankLogoBadge bankName={acc.bank} fallbackFlag="🇪🇹" size="sm" />
                                           <span className="truncate">{acc.bank}</span>
                                           <span className="text-[7.5px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded-full uppercase shrink-0">
-                                            Local
+                                            {uiT.recharge.badgeLocal}
                                           </span>
                                         </div>
                                         {rechargeBank === acc.bank && <Check size={14} className="text-bronze shrink-0" />}
@@ -2001,7 +2001,7 @@ function AppContent() {
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        alert('Telebirr payment method is currently unavailable for recharge. Please use Commercial Bank of Ethiopia (CBE).');
+                                        alert(uiT.recharge.telebirrUnavailableBody);
                                       }}
                                       className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 bg-slate-50/80 text-slate-400 opacity-60 cursor-not-allowed border border-dashed border-slate-200/80"
                                     >
@@ -2009,7 +2009,7 @@ function AppContent() {
                                         <BankLogoBadge bankName="Telebirr" fallbackFlag="🇪🇹" size="sm" />
                                         <span className="truncate">Telebirr</span>
                                         <span className="text-[7.5px] font-black bg-amber-50 text-amber-700 border border-amber-200/60 px-1.5 py-0.5 rounded-full uppercase shrink-0">
-                                          Unavailable for now
+                                          {uiT.recharge.badgeUnavailableNow}
                                         </span>
                                       </div>
                                     </button>
@@ -2019,14 +2019,14 @@ function AppContent() {
 
                               <div className="mt-2 pt-2 border-t border-slate-100 space-y-1">
                                 <div className="px-2.5 py-1 text-[9px] font-extrabold text-slate-400 uppercase tracking-widest bg-slate-50 rounded-lg">
-                                  🌍 Regional / Other Country Methods
+                                  🌍 {uiT.recharge.regionalHeader}
                                 </div>
                                 {COUNTRY_LOCAL_METHODS.map((method, index) => (
                                   <button
                                     key={`other-local-${index}`}
                                     type="button"
                                     onClick={() => {
-                                      alert('Unavailable for Ethiopia. Ethiopia has its own local payment methods (CBE / Telebirr).');
+                                      alert(uiT.recharge.ethRestrictedAlert);
                                     }}
                                     className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 hover:bg-slate-50 text-slate-400 opacity-60 cursor-not-allowed"
                                   >
@@ -2034,7 +2034,7 @@ function AppContent() {
                                       <BankLogoBadge bankName={method.bank} fallbackFlag={method.flag} size="sm" />
                                       <span className="truncate">{method.bank}</span>
                                       <span className="text-[7px] font-extrabold bg-red-50 text-red-600 border border-red-200/50 px-1 py-0.5 rounded shrink-0">
-                                        Unavailable for Ethiopia
+                                        {uiT.recharge.badgeUnavailableEth}
                                       </span>
                                     </div>
                                   </button>
@@ -2044,7 +2044,7 @@ function AppContent() {
                           ) : (
                             <>
                               <div className="px-2.5 py-1 text-[9px] font-extrabold text-slate-400 uppercase tracking-widest bg-slate-50 rounded-lg">
-                                📍 Local Payment Methods
+                                📍 {uiT.recharge.localHeader}
                               </div>
                               {COUNTRY_LOCAL_METHODS.map((method, index) => {
                                 const userCountry = getUserCountry(currentUser?.phoneNumber);
@@ -2056,7 +2056,7 @@ function AppContent() {
                                     type="button"
                                     onClick={() => {
                                       if (!isAvailable) {
-                                        alert(`This method is restricted to users in ${method.countryName}.`);
+                                        alert(uiT.recharge.countryRestrictedAlert(method.countryName));
                                         return;
                                       }
                                       setRechargeBank(method.bank);
@@ -2071,11 +2071,11 @@ function AppContent() {
                                       <span className="truncate">{method.bank}</span>
                                       {!isAvailable ? (
                                         <span className="text-[7px] font-extrabold bg-slate-50 text-slate-500 border border-slate-200/50 px-1 py-0.5 rounded shrink-0">
-                                          Restricted
+                                          {uiT.recharge.badgeRestricted}
                                         </span>
                                       ) : (
                                         <span className="text-[7px] font-extrabold bg-emerald-50 text-emerald-600 border border-emerald-200/50 px-1 py-0.5 rounded shrink-0">
-                                          Local
+                                          {uiT.recharge.badgeLocal}
                                         </span>
                                       )}
                                     </div>
@@ -2090,7 +2090,7 @@ function AppContent() {
                         {/* INTERNATIONAL METHODS GROUP */}
                         <div className="space-y-1 pt-1.5 border-t border-slate-100">
                           <div className="px-2.5 py-1 text-[9px] font-extrabold text-slate-400 uppercase tracking-widest bg-slate-50 rounded-lg">
-                            🌐 International Payment Methods
+                            🌐 {uiT.recharge.internationalHeader}
                           </div>
                           {INT_RECHARGE_METHODS.map((method, index) => {
                             const isAvailable = !isEth;
@@ -2100,7 +2100,7 @@ function AppContent() {
                                 type="button"
                                 onClick={() => {
                                   if (!isAvailable) {
-                                    alert('International payment methods are unavailable for users in Ethiopia. Ethiopia has its own local payment options (CBE/Telebirr).');
+                                    alert(uiT.recharge.intUnavailableEthAlert);
                                     return;
                                   }
                                   setRechargeBank(method.bank);
@@ -2115,7 +2115,7 @@ function AppContent() {
                                   <span className="truncate">{method.bank}</span>
                                   {!isAvailable && (
                                     <span className="text-[7px] font-extrabold bg-red-50 text-red-600 border border-red-200/50 px-1 py-0.5 rounded shrink-0">
-                                      Unavailable for Ethiopia
+                                      {uiT.recharge.badgeUnavailableEth}
                                     </span>
                                   )}
                                 </div>
@@ -2134,10 +2134,10 @@ function AppContent() {
                       return (
                         <div className="bg-amber-50 border border-amber-200/80 text-amber-900 p-4 rounded-2xl text-xs font-bold space-y-1">
                           <div className="flex items-center gap-2 text-amber-950 font-black uppercase tracking-wider text-[10px]">
-                            <span>⚠️ Payment Method Unavailable</span>
+                            <span>⚠️ {uiT.recharge.telebirrUnavailableTitle}</span>
                           </div>
                           <p className="text-[11px] text-amber-800 font-medium leading-relaxed">
-                            Telebirr payment method is currently unavailable for recharge. Please select Commercial Bank of Ethiopia (CBE) from the payment options above.
+                            {uiT.recharge.telebirrUnavailableBody}
                           </p>
                         </div>
                       );
@@ -2180,7 +2180,7 @@ function AppContent() {
                                 variant="light"
                               />
                               <span className="text-slate-300 font-bold text-xs">
-                                Bank name :-
+                                {uiT.recharge.bankNameLabel}
                               </span>
                             </div>
                             <div className="flex items-center gap-2 min-w-0">
@@ -2191,10 +2191,10 @@ function AppContent() {
                                 type="button"
                                 onClick={() => {
                                   navigator.clipboard.writeText(selectedAccount.bank);
-                                  alert(`Bank name copied: ${selectedAccount.bank}`);
+                                  alert(uiT.recharge.bankNameCopied(selectedAccount.bank));
                                 }}
                                 className="p-1 rounded-md bg-white/10 hover:bg-white/20 text-slate-300 hover:text-amber-300 cursor-pointer transition-colors active:scale-95 shrink-0"
-                                title="Copy bank name"
+                                title={uiT.recharge.copyBankNameTitle}
                               >
                                 <Copy size={13} />
                               </button>
@@ -2204,11 +2204,11 @@ function AppContent() {
                           {/* Row 2: Bank Account Number */}
                           <div className="flex flex-col gap-2">
                             <span className="text-slate-300 font-bold text-xs">
-                              Bank account number:-
+                              {uiT.recharge.bankAccountNumberLabel}
                             </span>
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white/5 px-3 py-2.5 rounded-lg border border-amber-400/25">
                               <span className="text-xs sm:text-sm font-bold text-amber-200 leading-snug">
-                                Please contact customer service to get the account number
+                                {uiT.recharge.contactCsForAccount}
                               </span>
                               <a
                                 href="https://t.me/gom_support_et"
@@ -2217,7 +2217,7 @@ function AppContent() {
                                 className="px-3 py-1.5 rounded-lg font-black transition-all text-[11px] flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-md bg-amber-400 hover:bg-amber-300 text-slate-950 active:scale-95 no-underline"
                               >
                                 <Headphones size={13} className="shrink-0" />
-                                <span>Customer Service</span>
+                                <span>{uiT.recharge.customerServiceBtn}</span>
                               </a>
                             </div>
                           </div>
@@ -2243,10 +2243,10 @@ function AppContent() {
                         {isEth ? (
                           <div className="space-y-1">
                             <span className="block text-[11px] font-black text-red-700 uppercase tracking-wider flex items-center gap-1">
-                              ⚠️ {selectedMethod.bank} Unavailable
+                              ⚠️ {selectedMethod.bank}
                             </span>
                             <p className="text-[10px] text-red-800 leading-relaxed font-semibold">
-                              This payment method is unavailable for users in Ethiopia. Please select local payment options like Commercial Bank of Ethiopia (CBE) or Telebirr.
+                              {uiT.recharge.intUnavailableBody(selectedMethod.bank)}
                             </p>
                           </div>
                         ) : (
@@ -2259,31 +2259,31 @@ function AppContent() {
                                 variant="light"
                               />
                               <span className="block text-[11px] font-black tracking-tight text-amber-400 uppercase">
-                                {selectedMethod.bank} Gateway
+                                {uiT.recharge.gatewayTitle(selectedMethod.bank)}
                               </span>
                             </div>
                             <p className="text-[10px] text-slate-300 leading-relaxed font-bold">
                               {selectedMethod.bank === 'Binance Pay (USDT)' 
-                                ? 'Transfer USDT directly to USDT-TRC20 Wallet Address. Verification is automated.' 
-                                : `Process via international merchant invoice. Enter your desired deposit amount below.`}
+                                ? uiT.recharge.binanceDesc
+                                : uiT.recharge.merchantDesc}
                             </p>
                             
                             {selectedMethod.bank === 'Binance Pay (USDT)' && (
                               <div className="flex justify-between items-center gap-4 mt-2.5 pt-2 border-t border-white/5">
                                 <div className="space-y-0.5">
-                                  <span className="block text-[8px] uppercase font-bold text-slate-400">USDT Address</span>
+                                  <span className="block text-[8px] uppercase font-bold text-slate-400">{uiT.recharge.usdtAddressLabel}</span>
                                   <span className="block text-xs font-mono font-bold text-amber-300 select-all">TQ7xM8yJ2r9zPqN1vK5eW4sT3dG6hB8vX2a</span>
                                 </div>
                                 <button
                                   type="button"
                                   onClick={() => {
                                     navigator.clipboard.writeText('TQ7xM8yJ2r9zPqN1vK5eW4sT3dG6hB8vX2a');
-                                    alert('USDT-TRC20 address copied!');
+                                    alert(uiT.recharge.usdtCopied);
                                   }}
                                   className="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/20 px-2 py-1 rounded-lg font-bold cursor-pointer transition-all text-[9px] flex items-center gap-1 shrink-0"
                                 >
                                   <Copy size={10} />
-                                  <span>Copy</span>
+                                  <span>{uiT.recharge.copyBtn}</span>
                                 </button>
                               </div>
                             )}
@@ -2316,19 +2316,19 @@ function AppContent() {
                         {isUnavailableForEth ? (
                           <div className="space-y-1">
                             <span className="block text-[11px] font-black text-red-700 uppercase tracking-wider flex items-center gap-1">
-                              ⚠️ {selectedMethod.bank} Unavailable
+                              ⚠️ {selectedMethod.bank}
                             </span>
                             <p className="text-[10px] text-red-800 leading-relaxed font-semibold font-mono">
-                              Unavailable for Ethiopia. Ethiopia has its own local method.
+                              {uiT.recharge.regionalUnavailableEthBody}
                             </p>
                           </div>
                         ) : !isAvailable ? (
                           <div className="space-y-1">
                             <span className="block text-[11px] font-black text-slate-500 uppercase tracking-wider">
-                              ⚠️ {selectedMethod.bank} Restricted
+                              ⚠️ {selectedMethod.bank}
                             </span>
                             <p className="text-[10px] text-slate-500 leading-relaxed font-semibold">
-                              This local method is restricted to users in {selectedMethod.countryName}. Please select your own country's local method or an international payment option.
+                              {uiT.recharge.regionalRestrictedBody(selectedMethod.countryName)}
                             </p>
                           </div>
                         ) : (
@@ -2341,12 +2341,12 @@ function AppContent() {
                                 variant="light"
                               />
                               <span className="block text-[11px] font-black tracking-tight text-amber-400 uppercase">
-                                {selectedMethod.bank} (Local Agent)
+                                {uiT.recharge.localAgentLabel(selectedMethod.bank)}
                               </span>
                             </div>
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white/5 px-3 py-2 rounded-lg border border-amber-400/25">
                               <span className="block text-xs font-bold text-amber-200 leading-snug">
-                                Please contact customer service to get the account number
+                                {uiT.recharge.contactCsForAccount}
                               </span>
                               <a
                                 href="https://t.me/gom_support_et"
@@ -2355,7 +2355,7 @@ function AppContent() {
                                 className="bg-amber-400 hover:bg-amber-300 text-slate-950 px-3 py-1.5 rounded-lg font-black cursor-pointer transition-all text-[10px] flex items-center justify-center gap-1 shrink-0 active:scale-95 no-underline"
                               >
                                 <Headphones size={11} />
-                                <span>Customer Service</span>
+                                <span>{uiT.recharge.customerServiceBtn}</span>
                               </a>
                             </div>
                           </div>
@@ -2446,20 +2446,20 @@ function AppContent() {
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5">
-                          {currency === 'USD' ? 'Amount (USD)' : t('amountEtb')}
+                          {currency === 'USD' ? uiT.recharge.amountUsdLabel : t('amountEtb')}
                         </label>
                         <input
                           type="number"
                           required
                           step="any"
                           min={currency === 'USD' ? "1" : "50"}
-                          placeholder={currency === 'USD' ? "Min $1.00" : t('min200')}
+                          placeholder={currency === 'USD' ? uiT.recharge.minUsdPlaceholder : t('min200')}
                           value={rechargeAmount}
                           onChange={(e) => setRechargeAmount(e.target.value)}
                           className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-3 text-xs text-slate-800 font-bold focus:outline-none focus:ring-2 focus:ring-bronze/40 focus:border-bronze focus:bg-white transition-all shadow-xs"
                         />
                         <span className="text-[9px] text-slate-400 mt-1 block font-semibold">
-                          {currency === 'USD' ? 'Min: $1.00 USD (196 ETB)' : t('minimum200Etb')}
+                          {currency === 'USD' ? uiT.recharge.minUsdNote : t('minimum200Etb')}
                         </span>
                       </div>
                       <div>
@@ -2513,7 +2513,7 @@ function AppContent() {
                                   className="text-[9.5px] text-amber-900 font-semibold leading-relaxed bg-amber-50 border border-amber-200/60 p-2.5 rounded-xl space-y-1"
                                 >
                                   <div className="flex items-center gap-1 text-amber-950 font-bold uppercase tracking-wider text-[8px]">
-                                    <span>💡 Suggestion</span>
+                                    <span>💡 {uiT.recharge.suggestionLabel}</span>
                                   </div>
                                   <p>{tip}</p>
                                 </motion.div>
@@ -2564,7 +2564,7 @@ function AppContent() {
                     {/* Payment Proof Screenshot Upload */}
                     <div className="space-y-1.5">
                       <label className="block text-[10px] font-extrabold text-slate-500 uppercase tracking-widest">
-                        Upload Payment Proof / Screenshot (Optional)
+                        {uiT.recharge.uploadProofLabel}
                       </label>
                       
                       {!rechargeScreenshot ? (
@@ -2623,10 +2623,10 @@ function AppContent() {
                           <UploadCloud size={28} className={dragActive ? 'text-bronze' : 'text-slate-400'} />
                           <div className="space-y-0.5">
                             <p className="text-[10.5px] font-bold text-slate-700">
-                              Click to upload or drag & drop
+                              {uiT.recharge.clickToUpload}
                             </p>
                             <p className="text-[9px] text-slate-400 font-semibold">
-                              PNG, JPG, JPEG (Receipt image / screenshot - Optional)
+                              {uiT.recharge.uploadProofTypes}
                             </p>
                           </div>
                         </div>
@@ -2639,10 +2639,10 @@ function AppContent() {
                           />
                           <div className="flex-1 min-w-0">
                             <p className="text-[10px] font-extrabold text-slate-700 truncate">
-                              Proof_Uploaded.png
+                              {uiT.recharge.proofUploadedName}
                             </p>
                             <span className="inline-flex items-center gap-1 text-[9px] text-emerald-600 font-bold bg-emerald-50 px-1.5 py-0.5 rounded-md mt-0.5 border border-emerald-100">
-                              <Check size={8} strokeWidth={3} /> Ready to submit
+                              <Check size={8} strokeWidth={3} /> {uiT.recharge.readyToSubmit}
                             </span>
                           </div>
                           <button
@@ -2843,7 +2843,7 @@ function AppContent() {
                                     size="sm"
                                   />
                                 )}
-                                <span className="truncate">{withdrawBank || 'Select Bank / Method'}</span>
+                                <span className="truncate">{withdrawBank || uiT.withdraw.selectBankPlaceholder}</span>
                               </div>
                               {showWithdrawBankDropdown ? (
                                 <ChevronUp size={15} className="text-slate-400 shrink-0" />
@@ -2859,7 +2859,7 @@ function AppContent() {
                                 className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200/80 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto p-1.5 space-y-1"
                               >
                                 <div className="px-2.5 py-1 text-[9px] font-extrabold text-slate-400 uppercase tracking-widest bg-slate-50 rounded-lg">
-                                  📍 Local Payment Methods
+                                  📍 {uiT.withdraw.localHeader}
                                 </div>
 
                                 {ETH_BANKS.map((bank, index) => {
@@ -2887,12 +2887,12 @@ function AppContent() {
                                         <span className="truncate">{bank}</span>
                                         {isComingSoon && (
                                           <span className="text-[7.5px] font-extrabold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded uppercase shrink-0">
-                                            Coming Soon
+                                            {uiT.withdraw.badgeComingSoon}
                                           </span>
                                         )}
                                         {!isComingSoon && !isEth && (
                                           <span className="text-[7.5px] font-extrabold bg-red-50 text-red-600 px-1.5 py-0.5 rounded shrink-0">
-                                            Unavailable
+                                            {uiT.withdraw.badgeUnavailable}
                                           </span>
                                         )}
                                       </div>
@@ -2927,15 +2927,15 @@ function AppContent() {
                                         <span className="truncate">{method.bank}</span>
                                         {isEth ? (
                                           <span className="text-[7px] font-extrabold bg-red-50 text-red-600 px-1 py-0.5 rounded shrink-0">
-                                            Unavailable for Ethiopia
+                                            {uiT.withdraw.badgeUnavailableEth}
                                           </span>
                                         ) : !isAvailable ? (
                                           <span className="text-[7px] font-extrabold bg-slate-100 text-slate-500 px-1 py-0.5 rounded shrink-0">
-                                            Unavailable
+                                            {uiT.withdraw.badgeUnavailable}
                                           </span>
                                         ) : (
                                           <span className="text-[7px] font-extrabold bg-emerald-50 text-emerald-700 px-1 py-0.5 rounded shrink-0">
-                                            Local
+                                            {uiT.withdraw.badgeLocal}
                                           </span>
                                         )}
                                       </div>
@@ -2947,7 +2947,7 @@ function AppContent() {
                                 })}
 
                                 <div className="px-2.5 py-1 text-[9px] font-extrabold text-slate-400 uppercase tracking-widest bg-slate-50 rounded-lg mt-1">
-                                  🌐 International / Crypto Methods
+                                  🌐 {uiT.withdraw.intCryptoHeader}
                                 </div>
                                 {INT_WITHDRAW_METHODS.map((bank, index) => (
                                   <div
@@ -2959,7 +2959,7 @@ function AppContent() {
                                       <span className="truncate">{bank}</span>
                                     </div>
                                     <span className="text-[7.5px] font-extrabold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded uppercase shrink-0">
-                                      Coming Soon
+                                      {uiT.withdraw.badgeComingSoon}
                                     </span>
                                   </div>
                                 ))}
@@ -2968,20 +2968,20 @@ function AppContent() {
 
                             {INT_WITHDRAW_METHODS.includes(withdrawBank) && isEth && (
                               <div className="mt-1.5 p-2 bg-red-50 text-red-700 text-[9px] font-bold rounded-xl border border-red-100 leading-normal">
-                                ⚠️ This withdrawal method is unavailable for users in Ethiopia. Please select local options like Commercial Bank of Ethiopia (CBE) or Telebirr.
+                                ⚠️ {uiT.withdraw.intUnavailableEthMsg}
                               </div>
                             )}
 
                             {INT_WITHDRAW_METHODS.includes(withdrawBank) && !isEth && (
                               <div className="mt-1.5 p-2 bg-emerald-50 text-emerald-800 text-[9px] font-bold rounded-xl border border-emerald-100 leading-normal">
-                                🌐 Processing international payout via {withdrawBank}. Processing timeframe is 24 hours.
+                                🌐 {uiT.withdraw.intProcessingMsg(withdrawBank)}
                               </div>
                             )}
 
                             {/* If selected is a local bank for another country and user is from Ethiopia */}
                             {COUNTRY_LOCAL_METHODS.some(m => m.bank === withdrawBank) && isEth && (
                               <div className="mt-1.5 p-2 bg-red-50 text-red-700 text-[9px] font-bold rounded-xl border border-red-100 leading-normal">
-                                ⚠️ This local payout method is unavailable for users in Ethiopia. Ethiopia has its own local methods (CBE/Telebirr). Please select an Ethiopian Bank option.
+                                ⚠️ {uiT.withdraw.localUnavailableEthMsg}
                               </div>
                             )}
 
@@ -2994,13 +2994,13 @@ function AppContent() {
                                 if (!isAvailable) {
                                   return (
                                     <div className="mt-1.5 p-2 bg-red-50 text-red-700 text-[9px] font-bold rounded-xl border border-red-100 leading-normal">
-                                      ⚠️ This method is restricted to users in {method.countryName}. Please select local methods for your region or international options.
+                                      ⚠️ {uiT.withdraw.countryRestrictedMsg(method.countryName)}
                                     </div>
                                   );
                                 } else {
                                   return (
                                     <div className="mt-1.5 p-2 bg-emerald-50 text-emerald-800 text-[9px] font-bold rounded-xl border border-emerald-100 leading-normal">
-                                      📍 Processing local payout to your {method.bank} account. Processing timeframe is 24 hours.
+                                      📍 {uiT.withdraw.localProcessingMsg(method.bank)}
                                     </div>
                                   );
                                 }
@@ -3011,7 +3011,7 @@ function AppContent() {
                             {/* If selected is an Ethiopian bank but user is from outside Ethiopia */}
                             {ETH_BANKS.includes(withdrawBank) && !isEth && (
                               <div className="mt-1.5 p-2 bg-red-50 text-red-700 text-[9px] font-bold rounded-xl border border-red-100 leading-normal">
-                                ⚠️ Ethiopian Bank payouts are only available for users registered in Ethiopia. Please select your own country's local method or international options.
+                                ⚠️ {uiT.withdraw.ethOnlyMsg}
                               </div>
                             )}
 
@@ -3088,13 +3088,13 @@ function AppContent() {
                           {belowMin && !isLocked && (
                             <div className="bg-red-50 text-red-700 border border-red-100 rounded-lg p-2 text-[9px] font-black flex items-center gap-1.5 leading-relaxed mb-2.5 animate-pulse">
                               <AlertCircle size={12} className="shrink-0" />
-                              <span>{isTelebirr ? (t('telebirrMinError') || `Minimum withdrawal amount for Telebirr is ${formatPrice(minWithdrawETB)}.`) : `Minimum withdrawal amount for ${withdrawBank} is ${formatPrice(minWithdrawETB)}.`}</span>
+                              <span>{isTelebirr ? (t('telebirrMinError') || uiT.withdraw.minAmountError('Telebirr', formatPrice(minWithdrawETB))) : uiT.withdraw.minAmountError(withdrawBank, formatPrice(minWithdrawETB))}</span>
                             </div>
                           )}
                           {exceedsSingleOrder && !isLocked && (
                             <div className="bg-red-50 text-red-700 border border-red-100 rounded-lg p-2 text-[9px] font-black flex items-center gap-1.5 leading-relaxed mb-2.5 animate-pulse">
                               <AlertCircle size={12} className="shrink-0" />
-                              <span>{isTelebirr ? (t('telebirrMaxError') || `Maximum withdrawal in one transaction for Telebirr is ${formatPrice(singleOrderLimitETB)}.`) : `Maximum withdrawal in one transaction for ${withdrawBank} is ${formatPrice(singleOrderLimitETB)}.`}</span>
+                              <span>{isTelebirr ? (t('telebirrMaxError') || uiT.withdraw.maxAmountError('Telebirr', formatPrice(singleOrderLimitETB))) : uiT.withdraw.maxAmountError(withdrawBank, formatPrice(singleOrderLimitETB))}</span>
                             </div>
                           )}
                           {exceedsDaily && !isLocked && (
@@ -3116,9 +3116,9 @@ function AppContent() {
                             {isLocked 
                               ? t('complete10TasksToWithdraw', { completedCount })
                               : belowMin
-                                ? (isTelebirr ? (t('telebirrMinRule') || `Minimum is ${formatPrice(minWithdrawETB)}`) : `Minimum is ${formatPrice(minWithdrawETB)}`)
+                                ? (isTelebirr ? (t('telebirrMinRule') || uiT.withdraw.minShort(formatPrice(minWithdrawETB))) : uiT.withdraw.minShort(formatPrice(minWithdrawETB)))
                                 : exceedsSingleOrder
-                                  ? (isTelebirr ? (t('telebirrMaxRule') || `Single Order Limit is ${formatPrice(singleOrderLimitETB)}`) : `Single Order Limit is ${formatPrice(singleOrderLimitETB)}`)
+                                  ? (isTelebirr ? (t('telebirrMaxRule') || uiT.withdraw.singleLimitShort(formatPrice(singleOrderLimitETB))) : uiT.withdraw.singleLimitShort(formatPrice(singleOrderLimitETB)))
                                   : exceedsDaily 
                                     ? (t('telebirrDailyLimitExceeded') || 'Daily Limit Exceeded') 
                                     : t('submitPayoutRequest')
@@ -3275,6 +3275,8 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 
 const OfflineBanner: React.FC = () => {
   const isOnline = useNetworkStatus();
+  const { language } = useApp();
+  const uiT = getUiTranslations(language);
   if (isOnline) return null;
 
   return (
@@ -3284,7 +3286,7 @@ const OfflineBanner: React.FC = () => {
       className="fixed safe-top-toast left-1/2 -translate-x-1/2 z-[9999] bg-amber-600 text-white text-[10px] font-bold px-3 py-1 rounded-full shadow-lg flex items-center gap-1.5 pointer-events-none"
     >
       <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-      <span>Offline Mode — Cached Data Active</span>
+      <span>{uiT.offlineBanner}</span>
     </div>
   );
 };
