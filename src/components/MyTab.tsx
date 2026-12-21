@@ -836,6 +836,13 @@ export const MyTab: React.FC<MyTabProps> = ({
       });
       return;
     }
+    if (platformEnv.isIOSBrowserTab) {
+      setMyTabGiftMsg({
+        type: 'error',
+        text: getUiTranslations(language).platform.iosGateGift,
+      });
+      return;
+    }
     setMyTabRedeeming(true);
     setMyTabGiftMsg(null);
     try {
@@ -1456,28 +1463,28 @@ export const MyTab: React.FC<MyTabProps> = ({
           </div>
         </div>
         
-        <div className="grid grid-cols-2 gap-3 pt-4 border-t border-slate-700/40 relative z-10">
+        <div className="grid grid-cols-2 gap-3 pt-4 border-t border-slate-700/60 relative z-10">
           <button 
             onClick={() => setRechargeModalOpen(true)}
-            className="bg-bronze hover:bg-bronze-hover text-white font-black text-[10px] uppercase tracking-widest py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-all active:scale-95 border border-bronze/20"
+            className="bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-slate-950 font-black text-[11px] uppercase tracking-wider py-3.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-md cursor-pointer transition-all active:scale-95 border border-amber-200"
           >
             <RemoteIcon
               name="icon-recharge"
               alt=""
-              className="w-3.5 h-3.5 object-contain"
-              fallback={<ArrowUpRight size={13} className="text-amber-200" />}
+              className="w-4 h-4 object-contain"
+              fallback={<ArrowUpRight size={15} strokeWidth={2.75} className="text-slate-950" />}
             />
             {t('recharge')}
           </button>
           <button 
             onClick={() => setWithdrawModalOpen(true)}
-            className="bg-slate-800/80 hover:bg-slate-800 border border-slate-700/50 text-white font-black text-[10px] uppercase tracking-widest py-3 px-4 rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95"
+            className="bg-white hover:bg-slate-100 active:bg-slate-200 border border-white text-slate-950 font-black text-[11px] uppercase tracking-wider py-3.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-md cursor-pointer transition-all active:scale-95"
           >
             <RemoteIcon
               name="icon-withdraw"
               alt=""
-              className="w-3.5 h-3.5 object-contain"
-              fallback={<ArrowDownLeft size={13} className="text-slate-400" />}
+              className="w-4 h-4 object-contain"
+              fallback={<ArrowDownLeft size={15} strokeWidth={2.75} className="text-slate-950" />}
             />
             {t('withdraw')}
           </button>

@@ -101,6 +101,14 @@ export interface UiTranslationPack {
     iosStep1: string;
     iosStep2: string;
     iosStep3: string;
+    bannerIosMsg: string;
+    iosInstallBtn: string;
+    iosGateRecharge: string;
+    iosGateWithdraw: string;
+    iosGateOrders: string;
+    iosGateInvite: string;
+    iosGateGift: string;
+    iosGateGeneral: string;
     androidCardTitle: string;
     androidCardSubFallback: string;
     androidCardSubDirect: string;
@@ -244,6 +252,20 @@ const EN_UI: UiTranslationPack = {
     iosStep1: '1. Tap the Share button in Safari.',
     iosStep2: '2. Scroll down and tap Add to Home Screen.',
     iosStep3: '3. Tap Add to install GOM on your iPhone.',
+    bannerIosMsg: 'Install the GOM shortcut from Safari to your Home Screen to get full access.',
+    iosInstallBtn: 'Install',
+    iosGateRecharge:
+      'Please install the GOM shortcut from Safari to your Home Screen to get full access for recharge and payments.',
+    iosGateWithdraw:
+      'Please install the GOM shortcut from Safari to your Home Screen to get full access for withdrawals and account security.',
+    iosGateOrders:
+      'Please install the GOM shortcut from Safari to your Home Screen to get full access to complete orders and earn rewards.',
+    iosGateInvite:
+      'Please install the GOM shortcut from Safari to your Home Screen to get full access for invitations and gift bonus rewards.',
+    iosGateGift:
+      'Please install the GOM shortcut from Safari to your Home Screen to get full access for gift bonuses.',
+    iosGateGeneral:
+      'iPhone users must install the GOM shortcut from Safari (Add to Home Screen) and open the app from the Home Screen to get full access.',
     androidCardTitle: 'Download Android APK',
     androidCardSubFallback: 'Direct install from website · GOM.apk',
     androidCardSubDirect: 'Direct install',
@@ -384,6 +406,15 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       iosStep1: '1. በSafari ውስጥ Share የሚለውን ይጫኑ።',
       iosStep2: '2. ወደ ታች ይሸብልሉና Add to Home Screen ይጫኑ።',
       iosStep3: '3. GOMን በiPhoneዎ ላይ ለመጫን Add ይጫኑ።',
+      bannerIosMsg: 'ሙሉ አገልግሎት ለማግኘት የGOM አቋራጭን ከSafari ወደ Home Screen ይጫኑ።',
+      iosInstallBtn: 'ጫን',
+      iosGateRecharge: 'ለሪቻርጅ እና ክፍያዎች ሙሉ አገልግሎት ለማግኘት የGOM አቋራጭን ከSafari ወደ Home Screen ይጫኑ።',
+      iosGateWithdraw: 'ለማውጣት እና የመለያ ደህንነት ሙሉ አገልግሎት ለማግኘት የGOM አቋራጭን ከSafari ወደ Home Screen ይጫኑ።',
+      iosGateOrders: 'ትዕዛዞችን ለማጠናቀቅ እና ሽልማቶችን ለማግኘት የGOM አቋራጭን ከSafari ወደ Home Screen ይጫኑ።',
+      iosGateInvite: 'ለግብዣ እና የስጦታ ቦነስ ሙሉ አገልግሎት ለማግኘት የGOM አቋራጭን ከSafari ወደ Home Screen ይጫኑ።',
+      iosGateGift: 'ለስጦታ ቦነሶች ሙሉ አገልግሎት ለማግኘት የGOM አቋራጭን ከSafari ወደ Home Screen ይጫኑ።',
+      iosGateGeneral:
+        'የiPhone ተጠቃሚዎች ሙሉ አገልግሎት ለማግኘት የGOM አቋራጭን ከSafari (Add to Home Screen) መጫን እና ከHome Screen መክፈት አለባቸው።',
       androidCardTitle: 'Android APK አውርድ',
       androidCardSubFallback: 'ከድረ-ገጽ በቀጥታ ይጫኑ · GOM.apk',
       androidCardSubDirect: 'ቀጥታ መጫኛ',
@@ -517,6 +548,15 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       iosStep1: '1. اضغط على زر المشاركة (Share) في Safari.',
       iosStep2: '2. مرر للأسفل واضغط على Add to Home Screen.',
       iosStep3: '3. اضغط على Add لتثبيت GOM على جهاز iPhone.',
+      bannerIosMsg: 'ثبّت اختصار GOM من Safari إلى الشاشة الرئيسية للحصول على الوصول الكامل.',
+      iosInstallBtn: 'تثبيت',
+      iosGateRecharge: 'يرجى تثبيت اختصار GOM من Safari إلى الشاشة الرئيسية للوصول الكامل للشحن والمدفوعات.',
+      iosGateWithdraw: 'يرجى تثبيت اختصار GOM من Safari إلى الشاشة الرئيسية للوصول الكامل للسحب وأمان الحساب.',
+      iosGateOrders: 'يرجى تثبيت اختصار GOM من Safari إلى الشاشة الرئيسية لإكمال الطلبات وكسب المكافآت.',
+      iosGateInvite: 'يرجى تثبيت اختصار GOM من Safari إلى الشاشة الرئيسية للوصول الكامل للدعوات ومكافآت الهدايا.',
+      iosGateGift: 'يرجى تثبيت اختصار GOM من Safari إلى الشاشة الرئيسية للوصول الكامل لمكافآت الهدايا.',
+      iosGateGeneral:
+        'يجب على مستخدمي iPhone تثبيت اختصار GOM من Safari (Add to Home Screen) وفتحه من الشاشة الرئيسية للحصول على الوصول الكامل.',
       androidCardTitle: 'تحميل Android APK',
       androidCardSubFallback: 'تثبيت مباشر من الموقع · GOM.apk',
       androidCardSubDirect: 'تثبيت مباشر',
@@ -639,6 +679,14 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       iosStep1: '1. 点击 Safari 底部的“共享”按钮。',
       iosStep2: '2. 向下滚动并点击“添加到主屏幕”。',
       iosStep3: '3. 点击“添加”即可将 GOM 安装到 iPhone。',
+      bannerIosMsg: '请通过 Safari 将 GOM 快捷方式添加到主屏幕以获取完整功能权限。',
+      iosInstallBtn: '安装',
+      iosGateRecharge: '请先通过 Safari 将 GOM 快捷方式添加到主屏幕以完整使用充值和支付功能。',
+      iosGateWithdraw: '请先通过 Safari 将 GOM 快捷方式添加到主屏幕以完整使用提现与账户安全功能。',
+      iosGateOrders: '请先通过 Safari 将 GOM 快捷方式添加到主屏幕以完成订单并获得奖励。',
+      iosGateInvite: '请先通过 Safari 将 GOM 快捷方式添加到主屏幕以完整使用邀请与礼金奖励功能。',
+      iosGateGift: '请先通过 Safari 将 GOM 快捷方式添加到主屏幕以完整使用礼金奖励功能。',
+      iosGateGeneral: 'iPhone 用户需在 Safari 中将 GOM 添加到主屏幕并从主屏幕打开，以获取完整系统访问权限。',
       androidCardTitle: '下载 Android APK',
       androidCardSubFallback: '从网站直接安装 · GOM.apk',
       androidCardSubDirect: '直接安装',
@@ -764,6 +812,15 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       iosStep1: '1. Toca el botón Compartir en Safari.',
       iosStep2: '2. Desplázate y toca Añadir a pantalla de inicio.',
       iosStep3: '3. Toca Añadir para instalar GOM en tu iPhone.',
+      bannerIosMsg: 'Instala el acceso directo de GOM desde Safari en tu pantalla de inicio para obtener acceso completo.',
+      iosInstallBtn: 'Instalar',
+      iosGateRecharge: 'Instala el acceso directo de GOM desde Safari en tu pantalla de inicio para acceder a recargas y pagos.',
+      iosGateWithdraw: 'Instala el acceso directo de GOM desde Safari en tu pantalla de inicio para acceder a retiros y seguridad.',
+      iosGateOrders: 'Instala el acceso directo de GOM desde Safari en tu pantalla de inicio para completar pedidos y ganar recompensas.',
+      iosGateInvite: 'Instala el acceso directo de GOM desde Safari en tu pantalla de inicio para acceder a invitaciones y bonos.',
+      iosGateGift: 'Instala el acceso directo de GOM desde Safari en tu pantalla de inicio para acceder a los bonos de regalo.',
+      iosGateGeneral:
+        'Los usuarios de iPhone deben instalar el acceso directo de GOM desde Safari (Añadir a pantalla de inicio) y abrirlo desde allí para tener acceso completo.',
       androidCardTitle: 'Descargar APK Android',
       androidCardSubFallback: 'Instalación directa desde la web · GOM.apk',
       androidCardSubDirect: 'Instalación directa',
@@ -890,6 +947,15 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       iosStep1: '1. Touchez le bouton Partager dans Safari.',
       iosStep2: '2. Faites défiler et touchez Sur l’écran d’accueil.',
       iosStep3: '3. Touchez Ajouter pour installer GOM sur votre iPhone.',
+      bannerIosMsg: 'Installez le raccourci GOM depuis Safari sur l’écran d’accueil pour un accès complet.',
+      iosInstallBtn: 'Installer',
+      iosGateRecharge: 'Installez le raccourci GOM depuis Safari sur l’écran d’accueil pour accéder aux recharges et paiements.',
+      iosGateWithdraw: 'Installez le raccourci GOM depuis Safari sur l’écran d’accueil pour accéder aux retraits et à la sécurité.',
+      iosGateOrders: 'Installez le raccourci GOM depuis Safari sur l’écran d’accueil pour terminer vos commandes.',
+      iosGateInvite: 'Installez le raccourci GOM depuis Safari sur l’écran d’accueil pour accéder aux invitations et bonus.',
+      iosGateGift: 'Installez le raccourci GOM depuis Safari sur l’écran d’accueil pour profiter des bonus cadeaux.',
+      iosGateGeneral:
+        'Les utilisateurs iPhone doivent installer le raccourci GOM depuis Safari (Sur l’écran d’accueil) et l’ouvrir depuis l’écran d’accueil pour un accès complet.',
       androidCardTitle: 'Télécharger APK Android',
       androidCardSubFallback: 'Installation directe depuis le site · GOM.apk',
       androidCardSubDirect: 'Installation directe',
@@ -1015,6 +1081,15 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       iosStep1: '1. Gusa kitufe cha Share kwenye Safari.',
       iosStep2: '2. Sogeza chini uguse Add to Home Screen.',
       iosStep3: '3. Gusa Add kusakinisha GOM kwenye iPhone yako.',
+      bannerIosMsg: 'Sakinisha njia ya mkato ya GOM kutoka Safari hadi Skrini ya Nyumbani kupata ufikiaji kamili.',
+      iosInstallBtn: 'Sakinisha',
+      iosGateRecharge: 'Sakinisha njia ya mkato ya GOM kutoka Safari hadi Skrini ya Nyumbani kwa kuchaji na malipo.',
+      iosGateWithdraw: 'Sakinisha njia ya mkato ya GOM kutoka Safari hadi Skrini ya Nyumbani kwa kutoa pesa na usalama.',
+      iosGateOrders: 'Sakinisha njia ya mkato ya GOM kutoka Safari hadi Skrini ya Nyumbani kukamilisha oda.',
+      iosGateInvite: 'Sakinisha njia ya mkato ya GOM kutoka Safari hadi Skrini ya Nyumbani kwa mialiko na zawadi.',
+      iosGateGift: 'Sakinisha njia ya mkato ya GOM kutoka Safari hadi Skrini ya Nyumbani kwa bonasi za zawadi.',
+      iosGateGeneral:
+        'Watumiaji wa iPhone lazima wasakinishe njia ya mkato ya GOM kutoka Safari (Add to Home Screen) na kuifungua kutoka Skrini ya Nyumbani kupata ufikiaji kamili.',
       androidCardTitle: 'Pakua Android APK',
       androidCardSubFallback: 'Sakinisha moja kwa moja · GOM.apk',
       androidCardSubDirect: 'Usakinishaji wa moja kwa moja',
@@ -1136,6 +1211,15 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       iosStep1: '1. Taabo badhanka Share ee Safari.',
       iosStep2: '2. Hoos u soco oo taabo Add to Home Screen.',
       iosStep3: '3. Taabo Add si aad GOM ugu rakibto iPhone.',
+      bannerIosMsg: 'Ku rakib shortcut-ka GOM adigoo ka soo qaadaya Safari si aad u hesho marin buuxa.',
+      iosInstallBtn: 'Ku rakib',
+      iosGateRecharge: 'Ku rakib shortcut-ka GOM shaashadda guriga si aad u isticmaasho lacag shubista.',
+      iosGateWithdraw: 'Ku rakib shortcut-ka GOM shaashadda guriga si aad u isticmaasho lacag bixinta iyo amniga.',
+      iosGateOrders: 'Ku rakib shortcut-ka GOM shaashadda guriga si aad u dhammayso dalabyada.',
+      iosGateInvite: 'Ku rakib shortcut-ka GOM shaashadda guriga si aad u hesho martiqaadyada iyo abaalmarinta.',
+      iosGateGift: 'Ku rakib shortcut-ka GOM shaashadda guriga si aad u hesho bonasyada hadiyadda.',
+      iosGateGeneral:
+        'Isticmaalayaasha iPhone waa inay ku rakibaan shortcut-ka GOM Safari (Add to Home Screen) oo ka furaan shaashadda guriga si ay u helaan marin buuxa.',
       androidCardTitle: 'Soo Deji Android APK',
       androidCardSubFallback: 'Toos uga soo deji shabakadda · GOM.apk',
       androidCardSubDirect: 'Rakibid toos ah',
@@ -1259,6 +1343,15 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       iosStep1: '1. Toque no botão Compartilhar no Safari.',
       iosStep2: '2. Role e toque em Adicionar à Tela de Início.',
       iosStep3: '3. Toque em Adicionar para instalar o GOM no iPhone.',
+      bannerIosMsg: 'Instale o atalho do GOM pelo Safari na Tela de Início para ter acesso completo.',
+      iosInstallBtn: 'Instalar',
+      iosGateRecharge: 'Instale o atalho do GOM pelo Safari na Tela de Início para acessar recargas e pagamentos.',
+      iosGateWithdraw: 'Instale o atalho do GOM pelo Safari na Tela de Início para acessar saques e segurança.',
+      iosGateOrders: 'Instale o atalho do GOM pelo Safari na Tela de Início para concluir pedidos e ganhar recompensas.',
+      iosGateInvite: 'Instale o atalho do GOM pelo Safari na Tela de Início para acessar convites e bônus.',
+      iosGateGift: 'Instale o atalho do GOM pelo Safari na Tela de Início para acessar os bônus de presente.',
+      iosGateGeneral:
+        'Usuários de iPhone devem instalar o atalho do GOM pelo Safari (Adicionar à Tela de Início) e abri-lo pela Tela de Início para acesso completo.',
       androidCardTitle: 'Baixar APK Android',
       androidCardSubFallback: 'Instalação direta do site · GOM.apk',
       androidCardSubDirect: 'Instalação direta',

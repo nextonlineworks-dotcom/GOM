@@ -24,11 +24,13 @@ import {
   Clock,
   ChevronRight,
   Download,
+  Share,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getUserRequiredOrderCount } from '../utils/materialModes';
 import { getPlatformEnvironment, startWebsiteApkDownload } from '../utils/platform';
 import { getInviteTranslations } from '../utils/inviteTranslations';
+import { getUiTranslations } from '../utils/uiTranslations';
 import {
   APK_DOWNLOAD_URL,
   INVITE_BONUS_AMOUNT,
@@ -414,6 +416,32 @@ export const InviteGiftSection: React.FC = () => {
             <span>{androidApkNote.text}</span>
           </div>
         )}
+      </div>
+    );
+  }
+
+  if (platformEnv.isIOSBrowserTab) {
+    const uiP = getUiTranslations(language).platform;
+    return (
+      <div className="bg-white rounded-[24px] p-5 border border-amber-200/80 shadow-xs space-y-4">
+        <div className="flex items-start gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-deep-forest text-amber-300 flex items-center justify-center shrink-0">
+            <Share size={20} />
+          </div>
+          <div className="min-w-0">
+            <h4 className="text-sm font-black text-slate-950 tracking-tight">
+              {uiP.modalTitleIos}
+            </h4>
+            <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+              {uiP.iosGateInvite}
+            </p>
+          </div>
+        </div>
+        <div className="bg-amber-50/90 border border-amber-200/80 rounded-2xl p-3.5 text-[11px] text-amber-950 font-semibold space-y-1.5 leading-relaxed">
+          <p>{uiP.iosStep1}</p>
+          <p>{uiP.iosStep2}</p>
+          <p>{uiP.iosStep3}</p>
+        </div>
       </div>
     );
   }

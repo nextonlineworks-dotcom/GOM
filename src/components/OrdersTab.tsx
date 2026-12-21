@@ -84,7 +84,10 @@ const ORDER_MARKETPLACES: Record<number, string> = {
 };
 
 export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal, onRequireAndroidApk }) => {
-  const isAndroidWeb = React.useMemo(() => getPlatformEnvironment().isAndroidWeb, []);
+  const isPlatformGateBlocked = React.useMemo(() => {
+    const env = getPlatformEnvironment();
+    return env.isAndroidWeb || env.isIOSBrowserTab;
+  }, []);
   const { 
     currentUser, 
     orders, 
@@ -166,7 +169,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal, onReq
   };
 
   const handleCompleteOrder = (orderId: number, reward: number) => {
-    if (isAndroidWeb) {
+    if (isPlatformGateBlocked) {
       if (onRequireAndroidApk) {
         onRequireAndroidApk();
       }
@@ -188,7 +191,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal, onReq
 
   // Handler for Reset Cycle button: Double-tap / double-click activates the admin order code system
   const openCodeActivationModal = () => {
-    if (isAndroidWeb) {
+    if (isPlatformGateBlocked) {
       if (onRequireAndroidApk) {
         onRequireAndroidApk();
       }

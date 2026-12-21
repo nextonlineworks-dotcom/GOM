@@ -17,7 +17,7 @@ export interface PlatformEnvironment {
   isAndroidBrowserTab: boolean;
   /** Android user inside an installed browser shortcut / PWA (blocked from downloading a second APK). */
   isAndroidShortcutPWA: boolean;
-  /** iPhone/iPad user inside Safari/browser tab (allowed to use website & install shortcut). */
+  /** iPhone/iPad user inside Safari/browser tab (must install Home Screen shortcut for full access). */
   isIOSBrowserTab: boolean;
   /** True only in a normal non-iOS browser tab (never inside native APK, never inside shortcut PWA, never on iPhone). */
   canDownloadApkFromWebsite: boolean;

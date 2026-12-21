@@ -550,31 +550,31 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       <div className="grid grid-cols-2 gap-4">
         <button
           onClick={onOpenRechargeModal}
-          className="flex flex-col items-center justify-center p-4 bg-amber-50 hover:bg-amber-100/60 rounded-2xl transition-all cursor-pointer border border-amber-100 shadow-xs"
+          className="flex flex-col items-center justify-center p-4 bg-amber-400 hover:bg-amber-300 active:bg-amber-500 rounded-2xl transition-all active:scale-95 cursor-pointer border border-amber-500/50 shadow-md"
         >
-          <div className="w-10 h-10 bg-bronze rounded-full mb-2 flex items-center justify-center text-white shadow-sm overflow-hidden">
+          <div className="w-10 h-10 bg-slate-950 rounded-full mb-2 flex items-center justify-center text-amber-400 shadow-sm overflow-hidden">
             <RemoteIcon
               name="icon-recharge"
               alt="Recharge"
               className="w-6 h-6 object-contain"
-              fallback={<ArrowUpRight size={18} />}
+              fallback={<ArrowUpRight size={19} strokeWidth={2.75} />}
             />
           </div>
-          <span className="text-[11px] font-black uppercase tracking-wide text-deep-forest">{t('recharge')}</span>
+          <span className="text-xs font-black uppercase tracking-wider text-slate-950">{t('recharge')}</span>
         </button>
         <button
           onClick={onOpenWithdrawModal}
-          className="flex flex-col items-center justify-center p-4 bg-white hover:bg-slate-100 rounded-2xl transition-all cursor-pointer border border-slate-200/60 shadow-xs"
+          className="flex flex-col items-center justify-center p-4 bg-deep-forest hover:bg-deep-forest-light active:opacity-95 rounded-2xl transition-all active:scale-95 cursor-pointer border border-slate-900/20 shadow-md"
         >
-          <div className="w-10 h-10 bg-white border border-slate-200 rounded-full mb-2 flex items-center justify-center text-slate-600 shadow-sm overflow-hidden">
+          <div className="w-10 h-10 bg-white rounded-full mb-2 flex items-center justify-center text-deep-forest shadow-sm overflow-hidden">
             <RemoteIcon
               name="icon-withdraw"
               alt="Withdraw"
               className="w-6 h-6 object-contain"
-              fallback={<ArrowDownLeft size={18} />}
+              fallback={<ArrowDownLeft size={19} strokeWidth={2.75} />}
             />
           </div>
-          <span className="text-[11px] font-black uppercase tracking-wide text-slate-700">{t('withdraw')}</span>
+          <span className="text-xs font-black uppercase tracking-wider text-white">{t('withdraw')}</span>
         </button>
       </div>
 
