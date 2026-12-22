@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ (API 31+) backup and device-transfer rules: preserve all user and WebView app data -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="." />
+        <include domain="database" path="." />
+        <include domain="file" path="." />
+        <include domain="root" path="app_webview" />
+        <exclude domain="root" path="app_webview/Cache" />
+        <exclude domain="root" path="app_webview/Code Cache" />
+        <exclude domain="root" path="app_webview/GPUCache" />
+        <exclude domain="root" path="app_webview/Default/Cache" />
+        <exclude domain="root" path="app_webview/Default/Code Cache" />
+        <exclude domain="root" path="app_webview/Default/GPUCache" />
+        <exclude domain="root" path="app_webview/Default/Service Worker/CacheStorage" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="." />
+        <include domain="database" path="." />
+        <include domain="file" path="." />
+        <include domain="root" path="app_webview" />
+        <exclude domain="root" path="app_webview/Cache" />
+        <exclude domain="root" path="app_webview/Code Cache" />
+        <exclude domain="root" path="app_webview/GPUCache" />
+        <exclude domain="root" path="app_webview/Default/Cache" />
+        <exclude domain="root" path="app_webview/Default/Code Cache" />
+        <exclude domain="root" path="app_webview/Default/GPUCache" />
+        <exclude domain="root" path="app_webview/Default/Service Worker/CacheStorage" />
+    </device-transfer>
+</data-extraction-rules>

@@ -94,6 +94,11 @@ export function initCapacitorRuntime(): void {
 
   installNativeFetchBridge();
 
+  // Ask WebView / browser to keep localStorage and IndexedDB persistent across updates and low-disk events
+  if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+    navigator.storage.persist().catch(() => {});
+  }
+
   if (!isNativePlatform()) {
     return;
   }
