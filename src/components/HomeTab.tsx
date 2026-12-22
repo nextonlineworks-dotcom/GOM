@@ -340,10 +340,18 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
   const handleRedeemCode = async () => {
     if (!giftCodeInput.trim()) return;
-    if (getPlatformEnvironment().isIOSBrowserTab) {
+    const env = getPlatformEnvironment();
+    if (env.isIOSBrowserTab) {
       setGiftStatusMsg({
         type: 'error',
         text: getUiTranslations(language).platform.iosGateGift,
+      });
+      return;
+    }
+    if (env.isAndroidBrowserTab) {
+      setGiftStatusMsg({
+        type: 'error',
+        text: getUiTranslations(language).platform.androidGateBothGeneral,
       });
       return;
     }

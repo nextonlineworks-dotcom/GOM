@@ -81,13 +81,19 @@ export const InviteGiftSection: React.FC = () => {
 
   const handleGateDownloadApk = async () => {
     if (androidApkBusy) return;
+    const uiP = getUiTranslations(language).platform;
     setAndroidApkBusy(true);
     setAndroidApkNote(null);
     try {
       const res = await startWebsiteApkDownload();
       setAndroidApkNote({
         tone: res.ok ? 'success' : 'error',
-        text: res.message,
+        text: res.ok ? uiP.downloadStartedMsg : res.message,
+      });
+    } catch {
+      setAndroidApkNote({
+        tone: 'error',
+        text: uiP.downloadFailedMsg,
       });
     } finally {
       setAndroidApkBusy(false);
@@ -379,6 +385,66 @@ export const InviteGiftSection: React.FC = () => {
           <p>{uiP.iosStep1}</p>
           <p>{uiP.iosStep2}</p>
           <p>{uiP.iosStep3}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (platformEnv.isAndroidBrowserTab) {
+    const uiP = getUiTranslations(language).platform;
+    return (
+      <div className="bg-white rounded-[24px] p-5 border border-emerald-200/80 shadow-xs space-y-4">
+        <div className="flex items-start gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-deep-forest text-emerald-300 flex items-center justify-center shrink-0">
+            <Smartphone size={20} />
+          </div>
+          <div className="min-w-0">
+            <h4 className="text-sm font-black text-slate-950 tracking-tight">
+              {uiP.chooseOneAndroidTitle}
+            </h4>
+            <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+              {uiP.androidGateBothGeneral}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void handleGateDownloadApk()}
+          disabled={androidApkBusy}
+          className="w-full min-h-[46px] bg-deep-forest hover:bg-emerald-950 disabled:opacity-75 text-white font-black rounded-2xl px-4 py-3 text-xs flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md"
+        >
+          {androidApkBusy ? (
+            <RefreshCw size={15} className="animate-spin" />
+          ) : (
+            <Download size={15} />
+          )}
+          <span>{androidApkBusy ? uiP.startingDownload : uiP.downloadGomApk}</span>
+        </button>
+
+        {androidApkNote && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`px-3.5 py-2.5 rounded-xl text-[11px] font-bold border flex items-center gap-2 ${
+              androidApkNote.tone === 'success'
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80'
+                : 'bg-red-50 text-red-700 border-red-200/80'
+            }`}
+          >
+            {androidApkNote.tone === 'success' ? (
+              <CheckCircle2 size={13} className="shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle size={13} className="shrink-0 text-red-500" />
+            )}
+            <span>{androidApkNote.text}</span>
+          </div>
+        )}
+
+        <div className="bg-amber-50/80 border border-amber-200/70 rounded-2xl p-3.5 text-[11px] text-amber-950 font-semibold space-y-1 leading-relaxed">
+          <p className="font-black text-amber-900">{uiP.installShortcutBtn}</p>
+          <p>{uiP.shortcutManualHint}</p>
+          <p className="text-[10px] text-amber-800/90 pt-0.5">{uiP.chooseOneAndroidBody}</p>
         </div>
       </div>
     );

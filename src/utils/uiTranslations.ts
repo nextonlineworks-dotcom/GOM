@@ -126,6 +126,10 @@ export interface UiTranslationPack {
     logoutBtn: string;
     androidShortcutBadge: string;
     androidShortcutActiveBody: string;
+    bannerAndroidBothMsg: string;
+    androidGateBothGeneral: string;
+    downloadStartedMsg: string;
+    downloadFailedMsg: string;
   };
 
   account: {
@@ -298,6 +302,14 @@ const EN_UI: UiTranslationPack = {
     androidShortcutBadge: 'Browser Shortcut App',
     androidShortcutActiveBody:
       'Your account uses the browser shortcut app. You cannot download or use the Android APK with this account.',
+    bannerAndroidBothMsg:
+      'Install the Android APK or browser shortcut to unlock full access.',
+    androidGateBothGeneral:
+      'To use this service, download the official GOM Android APK or install the browser shortcut from your browser menu.',
+    downloadStartedMsg:
+      'Download started! Tap "Open" on your browser bar when it finishes to install right away.',
+    downloadFailedMsg:
+      'Download failed. Please check your connection and try again.',
   },
 
   account: {
@@ -462,6 +474,14 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       androidShortcutBadge: 'የአሳሽ አቋራጭ መተግበሪያ',
       androidShortcutActiveBody:
         'መለያዎ የአሳሽ አቋራጭ መተግበሪያን ይጠቀማል። ከዚህ መለያ ጋር Android APK ማውረድ ወይም መጠቀም አይቻልም።',
+      bannerAndroidBothMsg:
+        'ሙሉ አገልግሎት ለማግኘት የAndroid APK ያውርዱ ወይም የአሳሽ አቋራጭ ይጫኑ።',
+      androidGateBothGeneral:
+        'ይህን አገልግሎት ለመጠቀም እባክዎ ይፋዊውን GOM Android APK ያውርዱ ወይም ከአሳሽ ምናሌው የአሳሽ አቋራጭ ይጫኑ።',
+      downloadStartedMsg:
+        'ማውረድ ተጀምሯል! ሲያልቅ በቀጥታ ለመጫን በአሳሽ አሞሌው ላይ "Open" የሚለውን ይጫኑ።',
+      downloadFailedMsg:
+        'ማውረድ አልተሳካም። እባክዎ ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።',
     },
 
     account: {
@@ -619,6 +639,14 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       androidShortcutBadge: 'تطبيق اختصار المتصفح',
       androidShortcutActiveBody:
         'حسابك يستخدم اختصار المتصفح. لا يمكنك تحميل أو استخدام Android APK بهذا الحساب.',
+      bannerAndroidBothMsg:
+        'قم بتثبيت تطبيق Android APK أو اختصار المتصفح لفتح الوصول الكامل.',
+      androidGateBothGeneral:
+        'لاستخدام هذه الخدمة، يرجى تنزيل تطبيق GOM Android APK الرسمي أو تثبيت اختصار المتصفح من قائمة المتصفح.',
+      downloadStartedMsg:
+        'بدأ التنزيل! اضغط على "Open" في شريط المتصفح عند الانتهاء للتثبيت فوراً.',
+      downloadFailedMsg:
+        'فشل التنزيل. يرجى التحقق من الاتصال والمحاولة مرة أخرى.',
     },
 
     account: {
@@ -760,6 +788,10 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       logoutBtn: '退出登录',
       androidShortcutBadge: '浏览器快捷方式应用',
       androidShortcutActiveBody: '您的账号正在使用浏览器快捷方式，无法在此账号下下载或使用 Android APK。',
+      bannerAndroidBothMsg: '请安装 Android APK 或浏览器快捷方式以解锁完整功能。',
+      androidGateBothGeneral: '如需使用此服务，请下载官方 GOM Android APK 或从浏览器菜单安装快捷方式。',
+      downloadStartedMsg: '已开始下载！完成后点击浏览器栏上的“打开”即可立即安装。',
+      downloadFailedMsg: '下载失败，请检查网络连接后重试。',
     },
 
     account: {
@@ -909,6 +941,14 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       androidShortcutBadge: 'App de Acceso Directo',
       androidShortcutActiveBody:
         'Tu cuenta usa el acceso directo del navegador. No puedes descargar ni usar el APK Android con esta cuenta.',
+      bannerAndroidBothMsg:
+        'Instala el APK Android o el acceso directo del navegador para acceso completo.',
+      androidGateBothGeneral:
+        'Para usar este servicio, descarga el APK Android oficial de GOM o instala el acceso directo desde el menú del navegador.',
+      downloadStartedMsg:
+        '¡Descarga iniciada! Pulsa "Abrir" en la barra del navegador cuando termine para instalar.',
+      downloadFailedMsg:
+        'Error en la descarga. Revisa tu conexión e inténtalo de nuevo.',
     },
 
     account: {
@@ -1059,6 +1099,14 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       androidShortcutBadge: 'App raccourci navigateur',
       androidShortcutActiveBody:
         'Votre compte utilise le raccourci navigateur. Vous ne pouvez pas télécharger ni utiliser l’APK Android avec ce compte.',
+      bannerAndroidBothMsg:
+        'Installez l’APK Android ou le raccourci navigateur pour un accès complet.',
+      androidGateBothGeneral:
+        'Pour utiliser ce service, téléchargez l’APK Android officiel GOM ou installez le raccourci depuis le menu du navigateur.',
+      downloadStartedMsg:
+        'Téléchargement lancé ! Touchez « Ouvrir » dans la barre du navigateur une fois terminé pour installer.',
+      downloadFailedMsg:
+        'Échec du téléchargement. Vérifiez votre connexion et réessayez.',
     },
 
     account: {
@@ -1208,6 +1256,14 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       androidShortcutBadge: 'Programu ya Njia ya Mkato',
       androidShortcutActiveBody:
         'Akaunti yako inatumia njia ya mkato. Huwezi kupakua au kutumia Android APK na akaunti hii.',
+      bannerAndroidBothMsg:
+        'Sakinisha Android APK au njia ya mkato ya kivinjari kupata huduma kamili.',
+      androidGateBothGeneral:
+        'Ili kutumia huduma hii, pakua GOM Android APK rasmi au sakinisha njia ya mkato kutoka menyu ya kivinjari.',
+      downloadStartedMsg:
+        'Upakuaji umeanza! Gusa "Fungua" kwenye upau wa kivinjari ikikamilika ili kusakinisha mara moja.',
+      downloadFailedMsg:
+        'Upakuaji umeshindwa. Tafadhali kagua mtandao wako kisha ujaribu tena.',
     },
 
     account: {
@@ -1353,6 +1409,14 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       androidShortcutBadge: 'App-ka Shortcut-ka',
       androidShortcutActiveBody:
         'Akoonkaagu wuxuu isticmaalaa shortcut-ka. Kuma soo dejin kartid kuna isticmaali kartid Android APK.',
+      bannerAndroidBothMsg:
+        'Ku rakib Android APK ama shortcut-ka browser-ka si aad u hesho adeeg buuxa.',
+      androidGateBothGeneral:
+        'Si aad u isticmaasho adeeggan, soo deji GOM Android APK ama ku rakib shortcut-ka menu-ga browser-ka.',
+      downloadStartedMsg:
+        'Soo dejintu way bilaabatay! Taabo "Fur" marka ay dhammaato si aad isla markiiba ugu rakibto.',
+      downloadFailedMsg:
+        'Soo dejintu way fashilantay. Hubi internet-kaaga oo mar kale isku day.',
     },
 
     account: {
@@ -1500,6 +1564,14 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       androidShortcutBadge: 'App de Atalho',
       androidShortcutActiveBody:
         'Sua conta usa o atalho do navegador. Você não pode baixar ou usar o APK Android com esta conta.',
+      bannerAndroidBothMsg:
+        'Instale o APK Android ou o atalho do navegador para acesso completo.',
+      androidGateBothGeneral:
+        'Para usar este serviço, baixe o APK Android oficial do GOM ou instale o atalho pelo menu do navegador.',
+      downloadStartedMsg:
+        'Download iniciado! Toque em "Abrir" na barra do navegador quando terminar para instalar.',
+      downloadFailedMsg:
+        'Falha no download. Verifique sua conexão e tente novamente.',
     },
 
     account: {

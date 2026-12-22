@@ -324,18 +324,19 @@ export const MyTab: React.FC<MyTabProps> = ({
 
   const handleDownloadWebsiteApk = async () => {
     if (apkDownloading) return;
+    const uiP = getUiTranslations(language).platform;
     setApkDownloading(true);
-    setApkFeedback({ tone: 'neutral', message: 'Starting GOM.apk download...' });
+    setApkFeedback({ tone: 'neutral', message: uiP.startingDownload });
     try {
       const res = await startWebsiteApkDownload();
       setApkFeedback({
         tone: res.ok ? 'success' : 'error',
-        message: res.message,
+        message: res.ok ? uiP.downloadStartedMsg : res.message,
       });
     } catch {
       setApkFeedback({
         tone: 'error',
-        message: 'Download failed. Please check your connection and try again.',
+        message: uiP.downloadFailedMsg,
       });
     } finally {
       setApkDownloading(false);
@@ -831,6 +832,13 @@ export const MyTab: React.FC<MyTabProps> = ({
       setMyTabGiftMsg({
         type: 'error',
         text: getUiTranslations(language).platform.iosGateGift,
+      });
+      return;
+    }
+    if (platformEnv.isAndroidBrowserTab) {
+      setMyTabGiftMsg({
+        type: 'error',
+        text: getUiTranslations(language).platform.androidGateBothGeneral,
       });
       return;
     }

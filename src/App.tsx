@@ -905,22 +905,32 @@ function AppContent() {
     setIsIOS(platformEnv.isIOS);
     setIsAlreadyInstalled(platformEnv.isNativeApp || platformEnv.isStandalonePWA);
 
-    // Keep Android completely silent (no chooser popup or banner); iOS/desktop shortcut prompt remains active.
+    // Capture beforeinstallprompt on non-installed browsers (including Android browser tabs) so 1-tap shortcut install works inside the modal.
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
-      if (platformEnv.isNativeApp || platformEnv.isStandalonePWA || platformEnv.isAndroid) {
+      if (platformEnv.isNativeApp || platformEnv.isStandalonePWA) {
         setDeferredPrompt(null);
         return;
       }
       setDeferredPrompt(e);
-      setShowInstallBanner(true);
+      if (!platformEnv.isAndroid) {
+        setShowInstallBanner(true);
+      }
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
 
-    // Native app, installed PWA shortcut, or Android browser tab: no auto-popup install banner
+    let metaActive = true;
+    if (platformEnv.canDownloadApkFromWebsite) {
+      void fetchWebsiteApkMeta().then((meta) => {
+        if (metaActive) setApkBannerMeta(meta);
+      });
+    }
+
+    // Native app, installed PWA shortcut, or Android browser tab: no auto-popup modal on initial load
     if (platformEnv.isNativeApp || platformEnv.isStandalonePWA || platformEnv.isAndroid) {
       return () => {
+        metaActive = false;
         window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       };
     }
@@ -931,6 +941,7 @@ function AppContent() {
     }, 3500);
 
     return () => {
+      metaActive = false;
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       clearTimeout(timer);
     };
@@ -980,7 +991,12 @@ function AppContent() {
       const res = await startWebsiteApkDownload();
       setApkBannerFeedback({
         tone: res.ok ? 'success' : 'error',
-        message: res.message,
+        message: res.ok ? uiT.platform.downloadStartedMsg : res.message,
+      });
+    } catch {
+      setApkBannerFeedback({
+        tone: 'error',
+        message: uiT.platform.downloadFailedMsg,
       });
     } finally {
       setApkBannerBusy(false);
@@ -1004,7 +1020,7 @@ function AppContent() {
   const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [prefillRechargeAmount, setPrefillRechargeAmount] = useState(0);
 
-  const isPlatformGateBlocked = platformEnv.isIOSBrowserTab;
+  const isPlatformGateBlocked = platformEnv.isAndroidBrowserTab || platformEnv.isIOSBrowserTab;
 
   const handleOpenRecharge = (amount: number = 0) => {
     if (isPlatformGateBlocked) {
@@ -1408,14 +1424,21 @@ function AppContent() {
   const androidWebBannerNode = isPlatformGateBlocked && !isAdminView ? (
     <div className="bg-emerald-950 text-white border-b border-emerald-800 px-3.5 py-2 flex items-center justify-between gap-2 shrink-0 z-30">
       <div className="flex items-center gap-2 min-w-0">
-        <Share size={14} className="text-amber-300 shrink-0" />
+        {platformEnv.isIOSBrowserTab ? (
+          <Share size={14} className="text-amber-300 shrink-0" />
+        ) : (
+          <Smartphone size={14} className="text-amber-300 shrink-0" />
+        )}
         <span className="text-[10.5px] font-bold leading-snug text-emerald-50">
-          {uiT.platform.bannerIosMsg}
+          {platformEnv.isIOSBrowserTab
+            ? uiT.platform.bannerIosMsg
+            : uiT.platform.bannerAndroidBothMsg}
         </span>
       </div>
       <button
         type="button"
         onClick={() => {
+          setApkBannerFeedback(null);
           setAndroidGateContext('general');
           setAndroidGateOpen(true);
         }}
@@ -1463,7 +1486,11 @@ function AppContent() {
               </div>
               <div>
                 <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight leading-snug">
-                  {isIOS ? uiT.platform.modalTitleIos : t('installGomApp')}
+                  {isIOS
+                    ? uiT.platform.modalTitleIos
+                    : platformEnv.isAndroidBrowserTab
+                      ? uiT.platform.chooseOneAndroidTitle
+                      : t('installGomApp')}
                 </h3>
                 <p className="text-[10px] text-amber-600 font-extrabold tracking-wide uppercase mt-0.5">
                   GOM
@@ -1494,17 +1521,75 @@ function AppContent() {
                 </div>
               </div>
             ) : (
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => void handleInstallClick()}
-                  className="w-full bg-gradient-to-r from-blue-900 to-slate-900 hover:from-blue-850 hover:to-slate-850 text-white font-extrabold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all text-xs flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Download size={14} /> {t('installAppBtn')}
-                </button>
-                {!deferredPrompt && (
-                  <p className="text-[9px] text-slate-400 text-center leading-relaxed">
-                    {t('pwaManualGuide')}
+              <div className="space-y-3">
+                {platformEnv.isAndroidBrowserTab && (
+                  <div className="bg-emerald-50/80 border border-emerald-200/80 rounded-2xl p-3.5 text-xs text-emerald-950 font-semibold leading-relaxed">
+                    {uiT.platform.androidGateBothGeneral}
+                  </div>
+                )}
+
+                {platformEnv.canDownloadApkFromWebsite && (
+                  <div className="space-y-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleTriggerAndroidApkDownload()}
+                      disabled={apkBannerBusy}
+                      className="w-full bg-deep-forest hover:bg-emerald-950 disabled:opacity-75 text-white font-extrabold py-3 px-4 rounded-xl shadow-lg hover:shadow-xl transition-all text-xs flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Download size={14} className="shrink-0" />
+                      <span>
+                        {apkBannerBusy
+                          ? uiT.platform.startingDownload
+                          : `${uiT.platform.downloadGomApk}${
+                              apkBannerMeta?.available && apkBannerMeta.versionName
+                                ? ` · v${apkBannerMeta.versionName}`
+                                : ''
+                            }`}
+                      </span>
+                    </button>
+
+                    {apkBannerFeedback && (
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        className={`px-3 py-2 rounded-xl text-[10.5px] font-bold border leading-snug ${
+                          apkBannerFeedback.tone === 'success'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80'
+                            : 'bg-red-50 text-red-700 border-red-200/80'
+                        }`}
+                      >
+                        {apkBannerFeedback.message}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleInstallClick()}
+                    disabled={!deferredPrompt}
+                    className="w-full bg-slate-900 hover:bg-slate-800 disabled:bg-amber-50 disabled:text-amber-950 disabled:border disabled:border-amber-200/80 text-white font-extrabold py-3 px-4 rounded-xl shadow-sm transition-all text-xs flex items-center justify-center gap-2 cursor-pointer disabled:cursor-default"
+                  >
+                    <Smartphone size={14} className="shrink-0" />
+                    <span>
+                      {platformEnv.isAndroidBrowserTab
+                        ? uiT.platform.installShortcutBtn
+                        : t('installAppBtn')}
+                    </span>
+                  </button>
+                  {!deferredPrompt && (
+                    <p className="text-[10.5px] text-amber-900 font-semibold text-center leading-relaxed">
+                      {platformEnv.isAndroidBrowserTab
+                        ? uiT.platform.shortcutManualHint
+                        : t('pwaManualGuide')}
+                    </p>
+                  )}
+                </div>
+
+                {platformEnv.isAndroidBrowserTab && (
+                  <p className="text-[10px] text-slate-500 font-semibold text-center leading-relaxed">
+                    {uiT.platform.chooseOneAndroidBody}
                   </p>
                 )}
               </div>
