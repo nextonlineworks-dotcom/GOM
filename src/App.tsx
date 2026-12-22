@@ -22,8 +22,11 @@ import { AdminConsole } from './components/AdminConsole';
 import { BankLogoBadge, RemoteIcon } from './components/RemoteImage';
 import { getUserMinWithdrawETB, getUserRequiredOrderCount } from './utils/materialModes';
 import {
+  AndroidClientType,
   WebsiteApkMeta,
+  checkAndBindAndroidClient,
   fetchWebsiteApkMeta,
+  getCachedAndroidClientBinding,
   getPlatformEnvironment,
   startWebsiteApkDownload,
 } from './utils/platform';
@@ -896,43 +899,27 @@ function AppContent() {
   const [apkBannerBusy, setApkBannerBusy] = useState(false);
   const [apkBannerFeedback, setApkBannerFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
   const [apkBannerMeta, setApkBannerMeta] = useState<WebsiteApkMeta | null>(null);
+  const [androidClientConflict, setAndroidClientConflict] = useState<AndroidClientType | null>(null);
 
   React.useEffect(() => {
     setIsIOS(platformEnv.isIOS);
     setIsAlreadyInstalled(platformEnv.isNativeApp || platformEnv.isStandalonePWA);
 
-    // Suppress Chrome's PWA shortcut install prompt on Android so users cannot install
-    // both a browser shortcut and the Android APK.
+    // Keep Android completely silent (no chooser popup or banner); iOS/desktop shortcut prompt remains active.
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
-      if (platformEnv.isAndroid || platformEnv.isNativeApp) {
+      if (platformEnv.isNativeApp || platformEnv.isStandalonePWA || platformEnv.isAndroid) {
         setDeferredPrompt(null);
-        if (platformEnv.isAndroidWeb) {
-          setShowInstallBanner(true);
-        }
         return;
       }
-      if (!platformEnv.isStandalonePWA) {
-        setDeferredPrompt(e);
-        setShowInstallBanner(true);
-      }
+      setDeferredPrompt(e);
+      setShowInstallBanner(true);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
 
-    if (platformEnv.isAndroidWeb) {
-      void fetchWebsiteApkMeta().then(setApkBannerMeta);
-      const timer = setTimeout(() => {
-        setShowInstallBanner(true);
-      }, 2200);
-      return () => {
-        window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-        clearTimeout(timer);
-      };
-    }
-
-    // Native Android app or already-installed iPhone Home Screen shortcut: no install banner
-    if (platformEnv.isNativeApp || platformEnv.isStandalonePWA) {
+    // Native app, installed PWA shortcut, or Android browser tab: no auto-popup install banner
+    if (platformEnv.isNativeApp || platformEnv.isStandalonePWA || platformEnv.isAndroid) {
       return () => {
         window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       };
@@ -948,6 +935,33 @@ function AppContent() {
       clearTimeout(timer);
     };
   }, [platformEnv]);
+
+  // Enforce mutual exclusivity between Android APK and Android browser shortcut for active sessions
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!currentUser || currentUser.role === 'admin' || !platformEnv.androidClientType) {
+      setAndroidClientConflict(null);
+      return;
+    }
+
+    const cached = getCachedAndroidClientBinding(currentUser);
+    if (cached && cached !== platformEnv.androidClientType) {
+      setAndroidClientConflict(cached);
+    }
+
+    void checkAndBindAndroidClient(currentUser, platformEnv).then((res) => {
+      if (cancelled) return;
+      if (!res.allowed && res.conflict && res.boundType) {
+        setAndroidClientConflict(res.boundType);
+      } else {
+        setAndroidClientConflict(null);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, currentUser?.phoneNumber, currentUser?.role, currentUser?.androidClientType, platformEnv]);
 
   // Emergency unlock check from URL (e.g. ?restore=true or ?unlock=true)
   React.useEffect(() => {
@@ -974,16 +988,13 @@ function AppContent() {
   };
 
   const handleInstallClick = async () => {
-    if (platformEnv.isAndroid) {
-      await handleTriggerAndroidApkDownload();
-      return;
-    }
     if (deferredPrompt) {
       deferredPrompt.prompt();
       const { outcome } = await deferredPrompt.userChoice;
       console.log(`User installation decision: ${outcome}`);
       setDeferredPrompt(null);
       setShowInstallBanner(false);
+      setAndroidGateOpen(false);
     }
   };
 
@@ -993,7 +1004,7 @@ function AppContent() {
   const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [prefillRechargeAmount, setPrefillRechargeAmount] = useState(0);
 
-  const isPlatformGateBlocked = platformEnv.isAndroidWeb || platformEnv.isIOSBrowserTab;
+  const isPlatformGateBlocked = platformEnv.isIOSBrowserTab;
 
   const handleOpenRecharge = (amount: number = 0) => {
     if (isPlatformGateBlocked) {
@@ -1397,45 +1408,21 @@ function AppContent() {
   const androidWebBannerNode = isPlatformGateBlocked && !isAdminView ? (
     <div className="bg-emerald-950 text-white border-b border-emerald-800 px-3.5 py-2 flex items-center justify-between gap-2 shrink-0 z-30">
       <div className="flex items-center gap-2 min-w-0">
-        {platformEnv.isIOSBrowserTab ? (
-          <Share size={14} className="text-amber-300 shrink-0" />
-        ) : (
-          <Smartphone size={14} className="text-amber-300 shrink-0" />
-        )}
+        <Share size={14} className="text-amber-300 shrink-0" />
         <span className="text-[10.5px] font-bold leading-snug text-emerald-50">
-          {platformEnv.isIOSBrowserTab
-            ? uiT.platform.bannerIosMsg
-            : platformEnv.isAndroidShortcutPWA
-              ? uiT.platform.bannerShortcutMsg
-              : uiT.platform.bannerAndroidMsg}
+          {uiT.platform.bannerIosMsg}
         </span>
       </div>
-      {platformEnv.isAndroidBrowserTab && (
-        <button
-          type="button"
-          disabled={apkBannerBusy}
-          onClick={() => {
-            setAndroidGateContext('general');
-            setAndroidGateOpen(true);
-            void handleTriggerAndroidApkDownload();
-          }}
-          className="px-2.5 py-1.5 rounded-lg bg-amber-300 hover:bg-amber-200 active:scale-95 text-slate-950 text-[10px] font-black shrink-0 cursor-pointer transition-all disabled:opacity-70"
-        >
-          {apkBannerBusy ? uiT.platform.startingShort : uiT.platform.getApkBtn}
-        </button>
-      )}
-      {platformEnv.isIOSBrowserTab && (
-        <button
-          type="button"
-          onClick={() => {
-            setAndroidGateContext('general');
-            setAndroidGateOpen(true);
-          }}
-          className="px-2.5 py-1.5 rounded-lg bg-amber-300 hover:bg-amber-200 active:scale-95 text-slate-950 text-[10px] font-black shrink-0 cursor-pointer transition-all"
-        >
-          {uiT.platform.iosInstallBtn}
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => {
+          setAndroidGateContext('general');
+          setAndroidGateOpen(true);
+        }}
+        className="px-2.5 py-1.5 rounded-lg bg-amber-300 hover:bg-amber-200 active:scale-95 text-slate-950 text-[10px] font-black shrink-0 cursor-pointer transition-all"
+      >
+        {uiT.platform.iosInstallBtn}
+      </button>
     </div>
   ) : null;
 
@@ -1476,89 +1463,15 @@ function AppContent() {
               </div>
               <div>
                 <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight leading-snug">
-                  {platformEnv.isAndroidShortcutPWA
-                    ? uiT.platform.modalTitleShortcut
-                    : platformEnv.isAndroidWeb
-                      ? uiT.platform.modalTitleAndroid
-                      : isIOS
-                        ? uiT.platform.modalTitleIos
-                        : t('installGomApp')}
+                  {isIOS ? uiT.platform.modalTitleIos : t('installGomApp')}
                 </h3>
                 <p className="text-[10px] text-amber-600 font-extrabold tracking-wide uppercase mt-0.5">
-                  {platformEnv.isAndroidWeb
-                    ? apkBannerMeta?.available
-                      ? `GOM.apk${apkBannerMeta.versionName ? ` · v${apkBannerMeta.versionName}` : ''}${apkBannerMeta.sizeBytes > 0 ? ` (${formatMegabytes(apkBannerMeta.sizeBytes)})` : ''}`
-                      : uiT.platform.officialAndroidApp
-                    : 'GOM'}
+                  GOM
                 </p>
               </div>
             </div>
 
-            {platformEnv.isAndroidShortcutPWA ? (
-              <div className="space-y-3">
-                <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 text-xs text-amber-950 font-semibold leading-relaxed space-y-2">
-                  <p>
-                    {uiT.platform.shortcutBody1}
-                  </p>
-                  <p className="text-[11px] font-medium text-amber-900">
-                    {uiT.platform.shortcutBody2}
-                  </p>
-                  <p className="font-mono text-[10px] bg-white/80 border border-amber-200 rounded-xl px-2.5 py-1.5 break-all select-all text-slate-800">
-                    {APK_DOWNLOAD_URL}
-                  </p>
-                </div>
-              </div>
-            ) : platformEnv.isAndroidWeb ? (
-              <div className="space-y-3">
-                <div className="bg-emerald-50/80 border border-emerald-200/80 rounded-2xl p-3.5 text-xs text-emerald-950 font-semibold leading-relaxed">
-                  {androidGateContext === 'recharge'
-                    ? uiT.platform.gateRecharge
-                    : androidGateContext === 'withdraw'
-                      ? uiT.platform.gateWithdraw
-                      : androidGateContext === 'orders'
-                        ? uiT.platform.gateOrders
-                        : uiT.platform.gateGeneral}
-                </div>
-
-                <button
-                  type="button"
-                  disabled={apkBannerBusy}
-                  onClick={() => void handleTriggerAndroidApkDownload()}
-                  className="w-full bg-[#1C2B2D] hover:bg-emerald-950 disabled:opacity-75 text-white font-extrabold py-3.5 rounded-xl shadow-md transition-all text-xs flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  {apkBannerBusy ? (
-                    <>
-                      <RefreshCw size={14} className="animate-spin" />
-                      <span>{uiT.platform.startingDownload}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Download size={14} />
-                      <span>{uiT.platform.downloadGomApk}</span>
-                    </>
-                  )}
-                </button>
-
-                {apkBannerFeedback && (
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    className={`px-3 py-2.5 rounded-xl text-[11px] font-bold border flex items-start gap-2 ${
-                      apkBannerFeedback.tone === 'success'
-                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                        : 'bg-red-50 text-red-700 border-red-200'
-                    }`}
-                  >
-                    {apkBannerFeedback.tone === 'success' ? (
-                      <CheckCircle2 size={13} className="shrink-0 mt-0.5 text-emerald-600" />
-                    ) : (
-                      <AlertCircle size={13} className="shrink-0 mt-0.5 text-red-500" />
-                    )}
-                    <span>{apkBannerFeedback.message}</span>
-                  </div>
-                )}
-              </div>
-            ) : isIOS ? (
+            {isIOS ? (
               <div className="space-y-3">
                 <div className="bg-emerald-50/80 border border-emerald-200/80 rounded-2xl p-3.5 text-xs text-emerald-950 font-semibold leading-relaxed">
                   {androidGateContext === 'recharge'
@@ -1614,6 +1527,36 @@ function AppContent() {
       )}
     </AnimatePresence>
   );
+
+  // Full-screen lock when an Android account bound to APK tries to use Shortcut PWA (or vice versa)
+  if (currentUser && currentUser.role !== 'admin' && androidClientConflict) {
+    const lockedToApk = androidClientConflict === 'native_apk';
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center min-h-screen bg-alabaster p-6">
+        <div className="bg-white rounded-3xl p-6 max-w-sm w-full border border-amber-200 shadow-xl space-y-4 text-center">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-deep-forest text-amber-300 flex items-center justify-center shadow-md">
+            <Lock size={24} />
+          </div>
+          <h2 className="text-base font-black text-slate-950 tracking-tight">
+            {lockedToApk ? uiT.platform.lockedToApkTitle : uiT.platform.lockedToShortcutTitle}
+          </h2>
+          <p className="text-xs font-semibold text-slate-600 leading-relaxed">
+            {lockedToApk ? uiT.platform.lockedToApkBody : uiT.platform.lockedToShortcutBody}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setAndroidClientConflict(null);
+              void logout();
+            }}
+            className="w-full bg-deep-forest hover:bg-emerald-950 text-white font-black py-3 rounded-xl text-xs cursor-pointer transition-all shadow-md"
+          >
+            {uiT.platform.logoutBtn}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!currentUser) {
     return (

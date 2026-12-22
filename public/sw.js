@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gom-offline-v2';
+const CACHE_NAME = 'gom-offline-v3';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',

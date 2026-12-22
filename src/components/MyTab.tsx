@@ -827,15 +827,6 @@ export const MyTab: React.FC<MyTabProps> = ({
 
   const handleMyTabRedeem = async () => {
     if (!myTabGiftCodeInput.trim()) return;
-    if (platformEnv.isAndroidWeb) {
-      setMyTabGiftMsg({
-        type: 'error',
-        text: platformEnv.isAndroidShortcutPWA
-          ? getUiTranslations(language).platform.shortcutCardBody
-          : getUiTranslations(language).platform.gateGift,
-      });
-      return;
-    }
     if (platformEnv.isIOSBrowserTab) {
       setMyTabGiftMsg({
         type: 'error',
@@ -1962,20 +1953,7 @@ export const MyTab: React.FC<MyTabProps> = ({
           </div>
 
           {/* Platform App / Shortcut / Update Card */}
-          {platformEnv.isAndroidShortcutPWA ? (
-            <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 space-y-1.5">
-              <div className="flex items-center gap-2 text-amber-900">
-                <AlertCircle size={15} className="shrink-0 text-amber-700" />
-                <span className="text-xs font-black">{getUiTranslations(language).platform.shortcutCardTitle}</span>
-              </div>
-              <p className="text-[11px] font-semibold text-amber-900/90 leading-relaxed">
-                {getUiTranslations(language).platform.shortcutCardBody}
-              </p>
-              <p className="font-mono text-[10px] bg-white/80 border border-amber-200 rounded-xl px-2.5 py-1.5 break-all select-all text-slate-800">
-                {APK_DOWNLOAD_URL}
-              </p>
-            </div>
-          ) : platformEnv.isIOSBrowserTab ? (
+          {platformEnv.isAndroidShortcutPWA ? null : platformEnv.isIOSBrowserTab ? (
             <div className="space-y-1.5">
               <button
                 type="button"

@@ -72,6 +72,7 @@ export interface User {
   tempPasswordHash?: string; // SHA-256 hash of short-time recovery password
   tempPasswordExpiresAt?: string; // ISO expiration timestamp for short-time recovery password
   mustChangePassword?: boolean; // Prompts user to set a new password in Settings after temporary password login
+  androidClientType?: 'native_apk' | 'shortcut_pwa'; // Exclusive Android client binding per account
 }
 
 export interface LockedOrderData {

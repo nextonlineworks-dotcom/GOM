@@ -5,6 +5,8 @@
 
 import { Capacitor } from '@capacitor/core';
 
+export type AndroidClientType = 'native_apk' | 'shortcut_pwa';
+
 export interface PlatformEnvironment {
   isNativeApp: boolean;
   isNativeAndroid: boolean;
@@ -13,14 +15,16 @@ export interface PlatformEnvironment {
   isStandalonePWA: boolean;
   /** Android user viewing the website in a browser tab OR an installed browser shortcut. */
   isAndroidWeb: boolean;
-  /** Android user in a normal browser tab (allowed to download GOM.apk). */
+  /** Android user in a normal browser tab (must choose EITHER GOM.apk OR browser shortcut). */
   isAndroidBrowserTab: boolean;
-  /** Android user inside an installed browser shortcut / PWA (blocked from downloading a second APK). */
+  /** Android user inside an installed browser shortcut / PWA (cannot use/download Android APK). */
   isAndroidShortcutPWA: boolean;
   /** iPhone/iPad user inside Safari/browser tab (must install Home Screen shortcut for full access). */
   isIOSBrowserTab: boolean;
   /** True only in a normal non-iOS browser tab (never inside native APK, never inside shortcut PWA, never on iPhone). */
   canDownloadApkFromWebsite: boolean;
+  /** 'native_apk' inside Capacitor Android APK, 'shortcut_pwa' inside Android installed browser shortcut, else null. */
+  androidClientType: AndroidClientType | null;
 }
 
 export function getPlatformEnvironment(): PlatformEnvironment {
@@ -39,6 +43,7 @@ export function getPlatformEnvironment(): PlatformEnvironment {
       isAndroidShortcutPWA: false,
       isIOSBrowserTab: false,
       canDownloadApkFromWebsite: !isNativeApp,
+      androidClientType: isNativeAndroid ? 'native_apk' : null,
     };
   }
 
@@ -65,6 +70,11 @@ export function getPlatformEnvironment(): PlatformEnvironment {
   const isAndroidShortcutPWA = isAndroidWeb && isStandalonePWA;
   const isIOSBrowserTab = isIOS && !isNativeApp && !isStandalonePWA;
   const canDownloadApkFromWebsite = !isNativeApp && !isIOS && !isStandalonePWA;
+  const androidClientType: AndroidClientType | null = isNativeAndroid
+    ? 'native_apk'
+    : isAndroidShortcutPWA
+      ? 'shortcut_pwa'
+      : null;
 
   return {
     isNativeApp,
@@ -77,7 +87,115 @@ export function getPlatformEnvironment(): PlatformEnvironment {
     isAndroidShortcutPWA,
     isIOSBrowserTab,
     canDownloadApkFromWebsite,
+    androidClientType,
   };
+}
+
+const ANDROID_BINDING_STORAGE_KEY = 'gom_android_client_bindings';
+
+function normalizeClientBindingKeys(user: { id?: string; phoneNumber?: string }): string[] {
+  const keys: string[] = [];
+  const phoneDigits = String(user.phoneNumber || '').replace(/\D+/g, '');
+  if (phoneDigits.length >= 9) keys.push(`phone:${phoneDigits.slice(-9)}`);
+  const uid = String(user.id || '').trim().toLowerCase();
+  if (uid) keys.push(`id:${uid}`);
+  return keys;
+}
+
+function readLocalAndroidBindings(): Record<string, AndroidClientType> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(ANDROID_BINDING_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, string>;
+    const out: Record<string, AndroidClientType> = {};
+    for (const [k, v] of Object.entries(parsed || {})) {
+      if (v === 'native_apk' || v === 'shortcut_pwa') out[k] = v;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalAndroidBinding(keys: string[], clientType: AndroidClientType): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const current = readLocalAndroidBindings();
+    for (const k of keys) current[k] = clientType;
+    window.localStorage.setItem(ANDROID_BINDING_STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function getCachedAndroidClientBinding(user: {
+  id?: string;
+  phoneNumber?: string;
+  androidClientType?: AndroidClientType;
+}): AndroidClientType | null {
+  if (user.androidClientType === 'native_apk' || user.androidClientType === 'shortcut_pwa') {
+    return user.androidClientType;
+  }
+  const map = readLocalAndroidBindings();
+  for (const k of normalizeClientBindingKeys(user)) {
+    if (map[k]) return map[k];
+  }
+  return null;
+}
+
+export async function checkAndBindAndroidClient(
+  user: { id?: string; phoneNumber?: string; role?: string; androidClientType?: AndroidClientType },
+  env: PlatformEnvironment = getPlatformEnvironment()
+): Promise<{ allowed: boolean; conflict: boolean; boundType: AndroidClientType | null }> {
+  if (user.role === 'admin' || !env.androidClientType) {
+    return { allowed: true, conflict: false, boundType: user.androidClientType || null };
+  }
+
+  const targetType = env.androidClientType;
+  const keys = normalizeClientBindingKeys(user);
+
+  // Check backend binding first so enforcement works across sandboxed APK & shortcut PWA containers
+  try {
+    const res = await fetch('/api/android-client-binding', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: user.id || '',
+        phoneNumber: user.phoneNumber || '',
+        clientType: targetType,
+      }),
+    });
+    const data = (await res.json().catch(() => null)) as {
+      success?: boolean;
+      conflict?: boolean;
+      boundType?: AndroidClientType;
+    } | null;
+
+    if (res.status === 409 || data?.conflict) {
+      const bound = data?.boundType === 'native_apk' || data?.boundType === 'shortcut_pwa'
+        ? data.boundType
+        : targetType === 'native_apk'
+          ? 'shortcut_pwa'
+          : 'native_apk';
+      writeLocalAndroidBinding(keys, bound);
+      return { allowed: false, conflict: true, boundType: bound };
+    }
+
+    if (res.ok && data?.success) {
+      writeLocalAndroidBinding(keys, targetType);
+      return { allowed: true, conflict: false, boundType: targetType };
+    }
+  } catch {
+    // Offline fallback: consult cached binding on this account/device
+  }
+
+  const cached = getCachedAndroidClientBinding(user);
+  if (cached && cached !== targetType) {
+    return { allowed: false, conflict: true, boundType: cached };
+  }
+  writeLocalAndroidBinding(keys, targetType);
+  return { allowed: true, conflict: false, boundType: targetType };
 }
 
 export interface WebsiteApkMeta {

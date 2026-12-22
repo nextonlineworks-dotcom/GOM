@@ -50,6 +50,7 @@ import {
 } from '../utils/inviteStorage';
 import { INVITE_BONUS_AMOUNT } from '../utils/inviteGiftCodeEngine';
 import { sendUniqueAppNotification } from '../utils/notifications';
+import { checkAndBindAndroidClient, getPlatformEnvironment } from '../utils/platform';
 
 // Override global localStorage inside this file scope to use secureStorage transparently
 const localStorage = secureStorage;
@@ -300,6 +301,7 @@ export const mergeUserRecords = (primary: User, secondary: User): User => {
     tempPasswordHash: primary.tempPasswordHash || secondary.tempPasswordHash,
     tempPasswordExpiresAt: primary.tempPasswordExpiresAt || secondary.tempPasswordExpiresAt,
     mustChangePassword: primary.mustChangePassword ?? secondary.mustChangePassword,
+    androidClientType: primary.androidClientType || secondary.androidClientType,
   };
 };
 
@@ -2259,7 +2261,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       materialMode: 'random',
       deviceId: ((isDeviceAdmin || isBoundToAdmin) && !isSamePhone(trimmedPhone, '0926193920') && !isSamePhone(trimmedPhone, '0951560276'))
         ? `DEV-ACC-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`
-        : currentDeviceId
+        : currentDeviceId,
+      androidClientType: getPlatformEnvironment().androidClientType || undefined,
     };
 
     const welcomeBonusTransaction: Transaction = {
@@ -2285,6 +2288,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(welcomeBonusTransaction)
       });
+
+      const regEnv = getPlatformEnvironment();
+      if (regEnv.androidClientType) {
+        await checkAndBindAndroidClient(newUser, regEnv);
+      }
 
       // Add referral transactions
       for (const tx of additionalTxs) {
@@ -2884,6 +2892,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setUsers(updatedUsers);
           localStorage.setItem('gom_users', JSON.stringify(updatedUsers));
         }
+      }
+    }
+
+    // Mutually exclusive Android client check: APK users cannot use Shortcut PWA, and Shortcut PWA users cannot use APK
+    const loginPlatformEnv = getPlatformEnvironment();
+    if (matchedUser.role !== 'admin' && !isAdminPhone && loginPlatformEnv.androidClientType) {
+      const bindResult = await checkAndBindAndroidClient(matchedUser, loginPlatformEnv);
+      if (!bindResult.allowed && bindResult.conflict) {
+        const msg =
+          bindResult.boundType === 'native_apk'
+            ? 'This account is linked to the official Android APK and cannot be used inside the browser shortcut app. Please open the GOM Android APK to continue.'
+            : 'This account is linked to the browser shortcut app and cannot be used inside the official Android APK. Please open your GOM browser shortcut to continue.';
+        return { success: false, message: msg };
+      }
+      if (bindResult.boundType) {
+        matchedUser = { ...matchedUser, androidClientType: bindResult.boundType };
       }
     }
 

@@ -1031,6 +1031,102 @@ app.post('/api/admin/devices', async (req, res) => {
   }
 });
 
+// Exclusive Android client binding per account ('native_apk' OR 'shortcut_pwa')
+const normalizeBindingKey = (raw: unknown): string => {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const digits = s.replace(/\D+/g, '');
+  if (digits.length >= 9) return `phone:${digits.slice(-9)}`;
+  return `id:${s.toLowerCase()}`;
+};
+
+app.get('/api/android-client-binding', async (_req, res) => {
+  try {
+    const row = await db.select().from(systemConfig).where(eq(systemConfig.key, 'android_client_bindings'));
+    const bindings =
+      row.length > 0 && row[0].bankLogos && typeof row[0].bankLogos === 'object'
+        ? (row[0].bankLogos as Record<string, string>)
+        : {};
+    res.json({ success: true, bindings });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message, bindings: {} });
+  }
+});
+
+app.post('/api/android-client-binding', async (req, res) => {
+  try {
+    const { userId, phoneNumber, clientType } = req.body || {};
+    if (clientType !== 'native_apk' && clientType !== 'shortcut_pwa') {
+      return res.status(400).json({ success: false, error: 'Invalid clientType.' });
+    }
+    const keys = [normalizeBindingKey(phoneNumber), normalizeBindingKey(userId)].filter(Boolean);
+    if (keys.length === 0) {
+      return res.status(400).json({ success: false, error: 'userId or phoneNumber is required.' });
+    }
+
+    const row = await db.select().from(systemConfig).where(eq(systemConfig.key, 'android_client_bindings'));
+    const bindings: Record<string, string> =
+      row.length > 0 && row[0].bankLogos && typeof row[0].bankLogos === 'object'
+        ? { ...(row[0].bankLogos as Record<string, string>) }
+        : {};
+
+    let existingType: 'native_apk' | 'shortcut_pwa' | null = null;
+    for (const k of keys) {
+      const val = bindings[k];
+      if (val === 'native_apk' || val === 'shortcut_pwa') {
+        existingType = val;
+        break;
+      }
+    }
+
+    if (existingType && existingType !== clientType) {
+      return res.status(409).json({
+        success: false,
+        conflict: true,
+        boundType: existingType,
+        message:
+          existingType === 'native_apk'
+            ? 'This account is linked to the official Android APK and cannot be used in the browser shortcut app.'
+            : 'This account is linked to the browser shortcut app and cannot be used in the official Android APK.',
+      });
+    }
+
+    let changed = false;
+    for (const k of keys) {
+      if (bindings[k] !== clientType) {
+        bindings[k] = clientType;
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      if (row.length > 0) {
+        await db.update(systemConfig)
+          .set({ bankLogos: bindings })
+          .where(eq(systemConfig.key, 'android_client_bindings'));
+      } else {
+        await db.insert(systemConfig).values({
+          key: 'android_client_bindings',
+          scalingMultiplier: 1.0,
+          productCosts: [],
+          bankLogos: bindings,
+          marketplaceLogos: {},
+        });
+      }
+      await dbLogAudit(
+        String(userId || phoneNumber || 'UNKNOWN'),
+        String(phoneNumber || ''),
+        'ANDROID_CLIENT_BOUND',
+        `Account locked exclusively to Android client: ${clientType}`
+      );
+    }
+
+    res.json({ success: true, conflict: false, boundType: clientType });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // Admin Multi-Account Creation Endpoint (Bypasses device limits)
 app.post('/api/admin/create-user', async (req, res) => {
   try {

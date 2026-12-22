@@ -115,6 +115,17 @@ export interface UiTranslationPack {
     checkUpdatesTitle: string;
     checkingUpdatesTitle: string;
     currentVersion: (ver: string) => string;
+    chooseOneAndroidTitle: string;
+    chooseOneAndroidBody: string;
+    installShortcutBtn: string;
+    shortcutManualHint: string;
+    lockedToApkTitle: string;
+    lockedToApkBody: string;
+    lockedToShortcutTitle: string;
+    lockedToShortcutBody: string;
+    logoutBtn: string;
+    androidShortcutBadge: string;
+    androidShortcutActiveBody: string;
   };
 
   account: {
@@ -272,6 +283,21 @@ const EN_UI: UiTranslationPack = {
     checkUpdatesTitle: 'Check for Updates',
     checkingUpdatesTitle: 'Checking for Updates...',
     currentVersion: (ver) => `Current version v${ver}`,
+    chooseOneAndroidTitle: 'Choose One Android App',
+    chooseOneAndroidBody:
+      'Choose either the official Android APK OR the browser shortcut. Once your account is linked to one, it cannot be used on the other.',
+    installShortcutBtn: 'Install Browser Shortcut',
+    shortcutManualHint: 'Or tap your browser menu (⋮) → Add to Home screen',
+    lockedToApkTitle: 'Account Locked to Android APK',
+    lockedToApkBody:
+      'This account is linked to the official Android APK and cannot be used inside the browser shortcut app. Please open the GOM Android APK to continue.',
+    lockedToShortcutTitle: 'Account Locked to Browser Shortcut',
+    lockedToShortcutBody:
+      'This account is linked to the browser shortcut app and cannot be used inside the official Android APK. Please open your GOM browser shortcut to continue.',
+    logoutBtn: 'Log Out',
+    androidShortcutBadge: 'Browser Shortcut App',
+    androidShortcutActiveBody:
+      'Your account uses the browser shortcut app. You cannot download or use the Android APK with this account.',
   },
 
   account: {
@@ -421,6 +447,21 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       checkUpdatesTitle: 'ዝመናዎችን ይፈትሹ',
       checkingUpdatesTitle: 'ዝመናዎችን በመፈተሽ ላይ...',
       currentVersion: (ver) => `የአሁኑ ስሪት v${ver}`,
+      chooseOneAndroidTitle: 'አንድ የAndroid መተግበሪያ ይምረጡ',
+      chooseOneAndroidBody:
+        'ይፋዊውን Android APK ወይም የአሳሽ አቋራጭን ይምረጡ። መለያዎ ከአንዱ ጋር ከተገናኘ በሌላኛው ላይ መጠቀም አይቻልም።',
+      installShortcutBtn: 'የአሳሽ አቋራጭ ጫን',
+      shortcutManualHint: 'ወይም የአሳሽ ምናሌ (⋮) → Add to Home screen ይጫኑ',
+      lockedToApkTitle: 'መለያው በAndroid APK ተቆልፏል',
+      lockedToApkBody:
+        'ይህ መለያ ከይፋዊው Android APK ጋር የተገናኘ ነው እና በአሳሽ አቋራጭ ውስጥ መጠቀም አይቻልም። እባክዎ የGOM Android APK ይክፈቱ።',
+      lockedToShortcutTitle: 'መለያው በአሳሽ አቋራጭ ተቆልፏል',
+      lockedToShortcutBody:
+        'ይህ መለያ ከአሳሽ አቋራጭ መተግበሪያ ጋር የተገናኘ ነው እና በAndroid APK ውስጥ መጠቀም አይቻልም። እባክዎ የGOM አቋራጭን ይክፈቱ።',
+      logoutBtn: 'ውጣ',
+      androidShortcutBadge: 'የአሳሽ አቋራጭ መተግበሪያ',
+      androidShortcutActiveBody:
+        'መለያዎ የአሳሽ አቋራጭ መተግበሪያን ይጠቀማል። ከዚህ መለያ ጋር Android APK ማውረድ ወይም መጠቀም አይቻልም።',
     },
 
     account: {
@@ -563,6 +604,21 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       checkUpdatesTitle: 'التحقق من التحديثات',
       checkingUpdatesTitle: 'جارٍ التحقق من التحديثات...',
       currentVersion: (ver) => `الإصدار الحالي v${ver}`,
+      chooseOneAndroidTitle: 'اختر تطبيق Android واحدًا',
+      chooseOneAndroidBody:
+        'اختر إما تطبيق Android APK الرسمي أو اختصار المتصفح. بمجرد ربط حسابك بأحدهما، لن يمكنك استخدامه في الآخر.',
+      installShortcutBtn: 'تثبيت اختصار المتصفح',
+      shortcutManualHint: 'أو اضغط قائمة المتصفح (⋮) ← إضافة إلى الشاشة الرئيسية',
+      lockedToApkTitle: 'الحساب مرتبط بـ Android APK',
+      lockedToApkBody:
+        'هذا الحساب مرتبط بتطبيق Android APK الرسمي ولا يمكن استخدامه داخل اختصار المتصفح. يرجى فتح تطبيق GOM APK.',
+      lockedToShortcutTitle: 'الحساب مرتبط باختصار المتصفح',
+      lockedToShortcutBody:
+        'هذا الحساب مرتبط باختصار المتصفح ولا يمكن استخدامه داخل تطبيق Android APK. يرجى فتح اختصار GOM.',
+      logoutBtn: 'تسجيل الخروج',
+      androidShortcutBadge: 'تطبيق اختصار المتصفح',
+      androidShortcutActiveBody:
+        'حسابك يستخدم اختصار المتصفح. لا يمكنك تحميل أو استخدام Android APK بهذا الحساب.',
     },
 
     account: {
@@ -693,6 +749,17 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       checkUpdatesTitle: '检查更新',
       checkingUpdatesTitle: '正在检查更新...',
       currentVersion: (ver) => `当前版本 v${ver}`,
+      chooseOneAndroidTitle: '选择一个 Android 应用',
+      chooseOneAndroidBody: '请选择官方 Android APK 或浏览器快捷方式之一。账号绑定其中一种后，将无法在另一种上使用。',
+      installShortcutBtn: '安装浏览器快捷方式',
+      shortcutManualHint: '或点击浏览器菜单 (⋮) → 添加到主屏幕',
+      lockedToApkTitle: '账号已绑定 Android APK',
+      lockedToApkBody: '此账号已绑定官方 Android APK，无法在浏览器快捷方式中使用。请打开 GOM APK 继续。',
+      lockedToShortcutTitle: '账号已绑定浏览器快捷方式',
+      lockedToShortcutBody: '此账号已绑定浏览器快捷方式，无法在官方 Android APK 中使用。请打开 GOM 快捷方式继续。',
+      logoutBtn: '退出登录',
+      androidShortcutBadge: '浏览器快捷方式应用',
+      androidShortcutActiveBody: '您的账号正在使用浏览器快捷方式，无法在此账号下下载或使用 Android APK。',
     },
 
     account: {
@@ -827,6 +894,21 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       checkUpdatesTitle: 'Buscar actualizaciones',
       checkingUpdatesTitle: 'Buscando actualizaciones...',
       currentVersion: (ver) => `Versión actual v${ver}`,
+      chooseOneAndroidTitle: 'Elige una App de Android',
+      chooseOneAndroidBody:
+        'Elige el APK oficial de Android O el acceso directo del navegador. Una vez vinculada tu cuenta a uno, no podrás usar el otro.',
+      installShortcutBtn: 'Instalar Acceso Directo',
+      shortcutManualHint: 'O toca el menú del navegador (⋮) → Añadir a pantalla de inicio',
+      lockedToApkTitle: 'Cuenta Vinculada al APK Android',
+      lockedToApkBody:
+        'Esta cuenta está vinculada al APK oficial de Android y no puede usarse en el acceso directo del navegador. Abre GOM APK.',
+      lockedToShortcutTitle: 'Cuenta Vinculada al Acceso Directo',
+      lockedToShortcutBody:
+        'Esta cuenta está vinculada al acceso directo del navegador y no puede usarse en el APK Android. Abre el acceso directo de GOM.',
+      logoutBtn: 'Cerrar Sesión',
+      androidShortcutBadge: 'App de Acceso Directo',
+      androidShortcutActiveBody:
+        'Tu cuenta usa el acceso directo del navegador. No puedes descargar ni usar el APK Android con esta cuenta.',
     },
 
     account: {
@@ -962,6 +1044,21 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       checkUpdatesTitle: 'Vérifier les mises à jour',
       checkingUpdatesTitle: 'Vérification en cours...',
       currentVersion: (ver) => `Version actuelle v${ver}`,
+      chooseOneAndroidTitle: 'Choisissez une app Android',
+      chooseOneAndroidBody:
+        'Choisissez soit l’APK Android officiel, soit le raccourci navigateur. Une fois lié à l’un, le compte ne peut plus utiliser l’autre.',
+      installShortcutBtn: 'Installer le raccourci',
+      shortcutManualHint: 'Ou ouvrez le menu du navigateur (⋮) → Ajouter à l’écran d’accueil',
+      lockedToApkTitle: 'Compte lié à l’APK Android',
+      lockedToApkBody:
+        'Ce compte est lié à l’APK Android officiel et ne peut pas être utilisé dans le raccourci navigateur. Ouvrez GOM APK.',
+      lockedToShortcutTitle: 'Compte lié au raccourci navigateur',
+      lockedToShortcutBody:
+        'Ce compte est lié au raccourci navigateur et ne peut pas être utilisé dans l’APK Android. Ouvrez le raccourci GOM.',
+      logoutBtn: 'Se déconnecter',
+      androidShortcutBadge: 'App raccourci navigateur',
+      androidShortcutActiveBody:
+        'Votre compte utilise le raccourci navigateur. Vous ne pouvez pas télécharger ni utiliser l’APK Android avec ce compte.',
     },
 
     account: {
@@ -1096,6 +1193,21 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       checkUpdatesTitle: 'Kagua Masasisho',
       checkingUpdatesTitle: 'Inakagua masasisho...',
       currentVersion: (ver) => `Toleo la sasa v${ver}`,
+      chooseOneAndroidTitle: 'Chagua Programu Moja ya Android',
+      chooseOneAndroidBody:
+        'Chagua Android APK rasmi AU njia ya mkato ya kivinjari. Akaunti ikishaunganishwa na moja, haiwezi kutumia nyingine.',
+      installShortcutBtn: 'Sakinisha Njia ya Mkato',
+      shortcutManualHint: 'Au gusa menyu ya kivinjari (⋮) → Add to Home screen',
+      lockedToApkTitle: 'Akaunti Imefungwa kwa Android APK',
+      lockedToApkBody:
+        'Akaunti hii imeunganishwa na Android APK rasmi na haiwezi kutumika kwenye njia ya mkato. Fungua GOM APK.',
+      lockedToShortcutTitle: 'Akaunti Imefungwa kwa Njia ya Mkato',
+      lockedToShortcutBody:
+        'Akaunti hii imeunganishwa na njia ya mkato ya kivinjari na haiwezi kutumika kwenye Android APK. Fungua njia ya mkato ya GOM.',
+      logoutBtn: 'Toka',
+      androidShortcutBadge: 'Programu ya Njia ya Mkato',
+      androidShortcutActiveBody:
+        'Akaunti yako inatumia njia ya mkato. Huwezi kupakua au kutumia Android APK na akaunti hii.',
     },
 
     account: {
@@ -1226,6 +1338,21 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       checkUpdatesTitle: 'Hubi Cusboonaysiinta',
       checkingUpdatesTitle: 'Waa la hubinayaa...',
       currentVersion: (ver) => `Nooca hadda v${ver}`,
+      chooseOneAndroidTitle: 'Dooro Hal App oo Android ah',
+      chooseOneAndroidBody:
+        'Dooro Android APK rasmiga ah AMA shortcut-ka browser-ka. Marka akoonkaagu ku xirmo mid, kan kale ma isticmaali karo.',
+      installShortcutBtn: 'Ku rakib Shortcut-ka',
+      shortcutManualHint: 'Ama taabo menu-ga browser-ka (⋮) → Add to Home screen',
+      lockedToApkTitle: 'Akoonku Wuxuu Ku Xiran Yahay Android APK',
+      lockedToApkBody:
+        'Akoonkani wuxuu ku xiran yahay Android APK rasmiga ah oo lagama isticmaali karo shortcut-ka. Fur GOM APK.',
+      lockedToShortcutTitle: 'Akoonku Wuxuu Ku Xiran Yahay Shortcut',
+      lockedToShortcutBody:
+        'Akoonkani wuxuu ku xiran yahay shortcut-ka oo lagama isticmaali karo Android APK. Fur shortcut-ka GOM.',
+      logoutBtn: 'Ka bax',
+      androidShortcutBadge: 'App-ka Shortcut-ka',
+      androidShortcutActiveBody:
+        'Akoonkaagu wuxuu isticmaalaa shortcut-ka. Kuma soo dejin kartid kuna isticmaali kartid Android APK.',
     },
 
     account: {
@@ -1358,6 +1485,21 @@ export const UI_TRANSLATIONS: Record<Language, UiTranslationPack> = {
       checkUpdatesTitle: 'Verificar Atualizações',
       checkingUpdatesTitle: 'Verificando atualizações...',
       currentVersion: (ver) => `Versão atual v${ver}`,
+      chooseOneAndroidTitle: 'Escolha um App Android',
+      chooseOneAndroidBody:
+        'Escolha o APK oficial do Android OU o atalho do navegador. Depois que sua conta for vinculada a um, não poderá usar o outro.',
+      installShortcutBtn: 'Instalar Atalho',
+      shortcutManualHint: 'Ou toque no menu do navegador (⋮) → Adicionar à tela inicial',
+      lockedToApkTitle: 'Conta Vinculada ao APK Android',
+      lockedToApkBody:
+        'Esta conta está vinculada ao APK oficial do Android e não pode ser usada no atalho do navegador. Abra o GOM APK.',
+      lockedToShortcutTitle: 'Conta Vinculada ao Atalho',
+      lockedToShortcutBody:
+        'Esta conta está vinculada ao atalho do navegador e não pode ser usada no APK Android. Abra o atalho do GOM.',
+      logoutBtn: 'Sair',
+      androidShortcutBadge: 'App de Atalho',
+      androidShortcutActiveBody:
+        'Sua conta usa o atalho do navegador. Você não pode baixar ou usar o APK Android com esta conta.',
     },
 
     account: {

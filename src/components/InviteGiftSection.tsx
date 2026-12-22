@@ -358,68 +358,6 @@ export const InviteGiftSection: React.FC = () => {
     Number(currentUser?.pendingInviteEarnings) || 0
   );
 
-  if (platformEnv.isAndroidWeb) {
-    return (
-      <div className="bg-white rounded-[24px] p-5 border border-emerald-200/80 shadow-xs space-y-4">
-        <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-deep-forest text-amber-300 flex items-center justify-center shrink-0">
-            <Smartphone size={20} />
-          </div>
-          <div className="min-w-0">
-            <h4 className="text-sm font-black text-slate-950 tracking-tight">
-              {platformEnv.isAndroidShortcutPWA ? it.gateShortcutTitle : it.gateApkTitle}
-            </h4>
-            <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
-              {platformEnv.isAndroidShortcutPWA ? it.gateShortcutBody : it.gateApkBody}
-            </p>
-          </div>
-        </div>
-
-        {platformEnv.isAndroidShortcutPWA ? (
-          <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-3 text-[11px] font-mono text-slate-800 break-all select-all">
-            {APK_DOWNLOAD_URL}
-          </div>
-        ) : (
-          <button
-            type="button"
-            disabled={androidApkBusy}
-            onClick={() => void handleGateDownloadApk()}
-            className="w-full min-h-[46px] px-4 py-3 rounded-xl bg-deep-forest hover:bg-emerald-950 disabled:opacity-75 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer transition-all shadow-xs"
-          >
-            {androidApkBusy ? (
-              <>
-                <RefreshCw size={14} className="animate-spin" />
-                <span>{it.gateStartingDownload}</span>
-              </>
-            ) : (
-              <>
-                <Download size={14} />
-                <span>{it.gateDownloadBtn}</span>
-              </>
-            )}
-          </button>
-        )}
-
-        {androidApkNote && (
-          <div
-            className={`rounded-xl p-3 text-[11px] font-bold flex items-start gap-2 border ${
-              androidApkNote.tone === 'success'
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                : 'bg-rose-50 text-rose-700 border-rose-200'
-            }`}
-          >
-            {androidApkNote.tone === 'success' ? (
-              <CheckCircle2 size={14} className="shrink-0 mt-0.5 text-emerald-600" />
-            ) : (
-              <AlertCircle size={14} className="shrink-0 mt-0.5 text-rose-600" />
-            )}
-            <span>{androidApkNote.text}</span>
-          </div>
-        )}
-      </div>
-    );
-  }
-
   if (platformEnv.isIOSBrowserTab) {
     const uiP = getUiTranslations(language).platform;
     return (

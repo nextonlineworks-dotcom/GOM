@@ -1,6 +1,6 @@
 {
   "name": "GOM",
-  "description": "A premium fintech-style mobile application featuring custom order scaling, Ethiopian bank integrations, a wallet system, and a robust admin console.",
+  "description": "Join GOM — complete daily smart order tasks, earn instant rewards, invite friends for bonus gifts, and enjoy a 1,500 ETB welcome bonus with fast local bank payouts.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

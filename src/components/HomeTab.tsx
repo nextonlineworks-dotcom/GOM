@@ -9,6 +9,7 @@ import { useRemoteImages } from '../context/RemoteImagesContext';
 import { RemoteIcon } from './RemoteImage';
 import { useTranslation, formatUserPhoneId } from '../utils/translations';
 import { getUiTranslations } from '../utils/uiTranslations';
+import { getPlatformEnvironment } from '../utils/platform';
 import { getUserUniqueCode } from '../utils/security';
 import { getUserRequiredOrderCount } from '../utils/materialModes';
 import { INITIAL_ANNOUNCEMENTS } from '../utils/mockData';
@@ -339,6 +340,13 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
   const handleRedeemCode = async () => {
     if (!giftCodeInput.trim()) return;
+    if (getPlatformEnvironment().isIOSBrowserTab) {
+      setGiftStatusMsg({
+        type: 'error',
+        text: getUiTranslations(language).platform.iosGateGift,
+      });
+      return;
+    }
     setIsRedeeming(true);
     setGiftStatusMsg(null);
     try {
@@ -533,7 +541,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         initial={{ y: 15, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.1 }}
-        className="bg-gradient-to-br from-deep-forest to-deep-forest-light text-white rounded-3xl p-6 shadow-lg relative overflow-hidden border border-bronze/10"
+        className="bg-deep-forest bg-gradient-to-br from-deep-forest to-deep-forest-light text-white rounded-3xl p-6 shadow-lg relative overflow-hidden border border-bronze/10"
       >
         <div className="py-2">
           <p className="text-[10px] opacity-80 uppercase font-black tracking-widest text-amber-400">{t('walletBalance')}</p>

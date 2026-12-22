@@ -86,7 +86,7 @@ const ORDER_MARKETPLACES: Record<number, string> = {
 export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal, onRequireAndroidApk }) => {
   const isPlatformGateBlocked = React.useMemo(() => {
     const env = getPlatformEnvironment();
-    return env.isAndroidWeb || env.isIOSBrowserTab;
+    return env.isIOSBrowserTab;
   }, []);
   const { 
     currentUser, 

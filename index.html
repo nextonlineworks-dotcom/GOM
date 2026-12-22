@@ -4,22 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>GOM</title>
-    <meta name="description" content="A premium fintech-style mobile application featuring custom order scaling, Ethiopian bank integrations, a wallet system, and a robust admin console." />
+    <meta name="description" content="Join GOM — complete daily smart order tasks, earn instant rewards, invite friends for bonus gifts, and enjoy a 1,500 ETB welcome bonus with fast local bank payouts." />
     <meta property="og:title" content="GOM" />
-    <meta property="og:description" content="A premium fintech-style mobile application featuring custom order scaling, Ethiopian bank integrations, a wallet system, and a robust admin console." />
+    <meta property="og:description" content="Join GOM — complete daily smart order tasks, earn instant rewards, invite friends for bonus gifts, and enjoy a 1,500 ETB welcome bonus with fast local bank payouts." />
+    <meta name="twitter:description" content="Join GOM — complete daily smart order tasks, earn instant rewards, invite friends for bonus gifts, and enjoy a 1,500 ETB welcome bonus with fast local bank payouts." />
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 
-    <!-- PWA Manifest (iPhone/iPad & desktop only — Android users install the official GOM.apk instead of a browser shortcut) -->
+    <!-- PWA Manifest (web browsers only — Android users choose EITHER the official GOM.apk OR the browser shortcut, never both per account) -->
     <script>
       (function () {
-        var ua = navigator.userAgent || '';
-        var isIOS = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        var isAndroid = /Android/i.test(ua) && !isIOS;
         var isNative = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
-        if (!isAndroid && !isNative) {
+        if (!isNative) {
           var link = document.createElement('link');
           link.rel = 'manifest';
           link.href = '/manifest.json';
