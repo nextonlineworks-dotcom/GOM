@@ -4,6 +4,7 @@
  */
 
 import { Capacitor } from '@capacitor/core';
+import firebaseConfig from '../../firebase-applet-config.json';
 
 export type AndroidClientType = 'native_apk' | 'shortcut_pwa';
 
@@ -15,7 +16,7 @@ export interface PlatformEnvironment {
   isStandalonePWA: boolean;
   /** Android user viewing the website in a browser tab OR an installed browser shortcut. */
   isAndroidWeb: boolean;
-  /** Android user in a normal browser tab (must choose EITHER GOM.apk OR browser shortcut). */
+  /** Android user in a normal browser tab or in-app browser / Chrome Custom Tab (only APK download is active). */
   isAndroidBrowserTab: boolean;
   /** Android user inside an installed browser shortcut / PWA (cannot use/download Android APK). */
   isAndroidShortcutPWA: boolean;
@@ -54,16 +55,16 @@ export function getPlatformEnvironment(): PlatformEnvironment {
     !(window as unknown as { MSStream?: unknown }).MSStream;
   const isAndroid = /Android/i.test(ua) && !isIOS;
 
+  // Use W3C display-mode / navigator.standalone ONLY.
+  // Do NOT treat document.referrer starting with "android-app://" as standalone,
+  // because Telegram, WhatsApp, and Gmail Chrome Custom Tabs also send android-app:// referrers.
   const isStandalonePWA =
     !isNativeApp &&
     ((typeof window.matchMedia === 'function' &&
       (window.matchMedia('(display-mode: standalone)').matches ||
         window.matchMedia('(display-mode: fullscreen)').matches ||
         window.matchMedia('(display-mode: minimal-ui)').matches)) ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true ||
-      (typeof document !== 'undefined' &&
-        typeof document.referrer === 'string' &&
-        document.referrer.startsWith('android-app://')));
+      (window.navigator as unknown as { standalone?: boolean }).standalone === true);
 
   const isAndroidWeb = isAndroid && !isNativeApp;
   const isAndroidBrowserTab = isAndroidWeb && !isStandalonePWA;
@@ -92,6 +93,7 @@ export function getPlatformEnvironment(): PlatformEnvironment {
 }
 
 const ANDROID_BINDING_STORAGE_KEY = 'gom_android_client_bindings';
+const FIRESTORE_TIMEOUT_MS = 6000;
 
 function normalizeClientBindingKeys(user: { id?: string; phoneNumber?: string }): string[] {
   const keys: string[] = [];
@@ -100,6 +102,76 @@ function normalizeClientBindingKeys(user: { id?: string; phoneNumber?: string })
   const uid = String(user.id || '').trim().toLowerCase();
   if (uid) keys.push(`id:${uid}`);
   return keys;
+}
+
+function toFirestoreBindingDocId(key: string): string {
+  return `ab_${key.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100)}`;
+}
+
+function getFirestoreDocUrl(docId: string): string | null {
+  if (!firebaseConfig?.projectId || !firebaseConfig?.firestoreDatabaseId || !firebaseConfig?.apiKey) {
+    return null;
+  }
+  return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(firebaseConfig.projectId)}/databases/${encodeURIComponent(firebaseConfig.firestoreDatabaseId)}/documents/systemConfig/${encodeURIComponent(docId)}?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+}
+
+async function readFirestoreClientBinding(key: string): Promise<AndroidClientType | null> {
+  const url = getFirestoreDocUrl(toFirestoreBindingDocId(key));
+  if (!url) return null;
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), FIRESTORE_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { method: 'GET', cache: 'no-store', signal: controller.signal });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      fields?: {
+        bankLogos?: {
+          mapValue?: {
+            fields?: {
+              clientType?: { stringValue?: string };
+            };
+          };
+        };
+      };
+    };
+    const val = data?.fields?.bankLogos?.mapValue?.fields?.clientType?.stringValue;
+    return val === 'native_apk' || val === 'shortcut_pwa' ? val : null;
+  } catch {
+    return null;
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
+
+async function writeFirestoreClientBinding(key: string, clientType: AndroidClientType): Promise<boolean> {
+  const url = getFirestoreDocUrl(toFirestoreBindingDocId(key));
+  if (!url) return false;
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), FIRESTORE_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fields: {
+          bankLogos: {
+            mapValue: {
+              fields: {
+                clientType: { stringValue: clientType },
+                updatedAt: { stringValue: new Date().toISOString() },
+              },
+            },
+          },
+        },
+      }),
+      signal: controller.signal,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
 }
 
 function readLocalAndroidBindings(): Record<string, AndroidClientType> {
@@ -148,51 +220,84 @@ export async function checkAndBindAndroidClient(
   user: { id?: string; phoneNumber?: string; role?: string; androidClientType?: AndroidClientType },
   env: PlatformEnvironment = getPlatformEnvironment()
 ): Promise<{ allowed: boolean; conflict: boolean; boundType: AndroidClientType | null }> {
-  if (user.role === 'admin' || !env.androidClientType) {
+  if (!env.androidClientType) {
     return { allowed: true, conflict: false, boundType: user.androidClientType || null };
   }
 
   const targetType = env.androidClientType;
   const keys = normalizeClientBindingKeys(user);
-
-  // Check backend binding first so enforcement works across sandboxed APK & shortcut PWA containers
-  try {
-    const res = await fetch('/api/android-client-binding', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        userId: user.id || '',
-        phoneNumber: user.phoneNumber || '',
-        clientType: targetType,
-      }),
-    });
-    const data = (await res.json().catch(() => null)) as {
-      success?: boolean;
-      conflict?: boolean;
-      boundType?: AndroidClientType;
-    } | null;
-
-    if (res.status === 409 || data?.conflict) {
-      const bound = data?.boundType === 'native_apk' || data?.boundType === 'shortcut_pwa'
-        ? data.boundType
-        : targetType === 'native_apk'
-          ? 'shortcut_pwa'
-          : 'native_apk';
-      writeLocalAndroidBinding(keys, bound);
-      return { allowed: false, conflict: true, boundType: bound };
-    }
-
-    if (res.ok && data?.success) {
-      writeLocalAndroidBinding(keys, targetType);
-      return { allowed: true, conflict: false, boundType: targetType };
-    }
-  } catch {
-    // Offline fallback: consult cached binding on this account/device
+  if (keys.length === 0) {
+    return { allowed: true, conflict: false, boundType: targetType };
   }
 
+  // 1. Check shared Firestore binding AND Express backend binding in parallel.
+  // Firestore works across Cloudflare Workers static hosting, browser shortcuts, and native APKs
+  // even when /api/android-client-binding is not hosted on the same origin.
+  const firestoreChecks = Promise.all(keys.map((k) => readFirestoreClientBinding(k)));
+  const apiCheck = (async (): Promise<{ conflict: boolean; boundType: AndroidClientType | null; ok: boolean }> => {
+    try {
+      const res = await fetch('/api/android-client-binding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user.id || '',
+          phoneNumber: user.phoneNumber || '',
+          clientType: targetType,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        conflict?: boolean;
+        boundType?: AndroidClientType;
+      } | null;
+
+      if (res.status === 409 || data?.conflict) {
+        const bound =
+          data?.boundType === 'native_apk' || data?.boundType === 'shortcut_pwa'
+            ? data.boundType
+            : targetType === 'native_apk'
+              ? 'shortcut_pwa'
+              : 'native_apk';
+        return { conflict: true, boundType: bound, ok: false };
+      }
+      return {
+        conflict: false,
+        boundType: res.ok && data?.success ? targetType : null,
+        ok: Boolean(res.ok && data?.success),
+      };
+    } catch {
+      return { conflict: false, boundType: null, ok: false };
+    }
+  })();
+
+  const [firestoreResults, apiResult] = await Promise.all([firestoreChecks, apiCheck]);
+
+  // Conflict from Firestore takes immediate priority
+  for (const val of firestoreResults) {
+    if (val && val !== targetType) {
+      writeLocalAndroidBinding(keys, val);
+      return { allowed: false, conflict: true, boundType: val };
+    }
+  }
+
+  // Conflict from backend API
+  if (apiResult.conflict && apiResult.boundType) {
+    writeLocalAndroidBinding(keys, apiResult.boundType);
+    // Sync Firestore too so future static-host / APK checks see the lock immediately
+    void Promise.all(keys.map((k) => writeFirestoreClientBinding(k, apiResult.boundType!)));
+    return { allowed: false, conflict: true, boundType: apiResult.boundType };
+  }
+
+  // Conflict from cached user record / localStorage (offline safety)
   const cached = getCachedAndroidClientBinding(user);
   if (cached && cached !== targetType) {
     return { allowed: false, conflict: true, boundType: cached };
+  }
+
+  // No conflict: persist binding in Firestore (only for keys not already matching) and local cache
+  const keysNeedingFirestoreWrite = keys.filter((_, idx) => firestoreResults[idx] !== targetType);
+  if (keysNeedingFirestoreWrite.length > 0) {
+    await Promise.all(keysNeedingFirestoreWrite.map((k) => writeFirestoreClientBinding(k, targetType)));
   }
   writeLocalAndroidBinding(keys, targetType);
   return { allowed: true, conflict: false, boundType: targetType };

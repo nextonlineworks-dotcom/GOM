@@ -2897,7 +2897,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // Mutually exclusive Android client check: APK users cannot use Shortcut PWA, and Shortcut PWA users cannot use APK
     const loginPlatformEnv = getPlatformEnvironment();
-    if (matchedUser.role !== 'admin' && !isAdminPhone && loginPlatformEnv.androidClientType) {
+    if (loginPlatformEnv.androidClientType) {
       const bindResult = await checkAndBindAndroidClient(matchedUser, loginPlatformEnv);
       if (!bindResult.allowed && bindResult.conflict) {
         const msg =

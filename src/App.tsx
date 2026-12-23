@@ -947,10 +947,10 @@ function AppContent() {
     };
   }, [platformEnv]);
 
-  // Enforce mutual exclusivity between Android APK and Android browser shortcut for active sessions
+  // Enforce mutual exclusivity between Android APK and Android browser shortcut for ALL active Android sessions
   React.useEffect(() => {
     let cancelled = false;
-    if (!currentUser || currentUser.role === 'admin' || !platformEnv.androidClientType) {
+    if (!currentUser || !platformEnv.androidClientType) {
       setAndroidClientConflict(null);
       return;
     }
@@ -1613,31 +1613,147 @@ function AppContent() {
     </AnimatePresence>
   );
 
+  // Full-screen gate on Android browsers & in-app browsers (Chrome Custom Tabs):
+  // The ONLY functioning action is downloading GOM.apk (plus browser shortcut instructions).
+  if (platformEnv.isAndroidBrowserTab) {
+    return (
+      <div className="flex-1 flex flex-col min-h-screen bg-slate-50">
+        <header className="safe-top-header bg-deep-forest text-white shrink-0 shadow-md">
+          <div className="h-14 flex items-center justify-between px-5">
+            <div className="flex items-center gap-2">
+              <RemoteIcon
+                name="icon-app"
+                aliases={['app-logo']}
+                alt="GOM"
+                className="w-7 h-7 rounded-lg object-contain bg-white/10 p-0.5"
+                fallback={null}
+              />
+              <h1 className="text-base font-black tracking-widest uppercase text-white">
+                GOM
+              </h1>
+            </div>
+            <LanguageSelector />
+          </div>
+        </header>
+
+        <div className="flex-1 flex items-center justify-center p-5">
+          <div className="bg-white rounded-3xl p-6 max-w-sm w-full border border-emerald-200/80 shadow-xl space-y-5">
+            <div className="flex flex-col items-center text-center space-y-3">
+              <div className="w-16 h-16 rounded-2xl bg-deep-forest p-1.5 shadow-md flex items-center justify-center">
+                <img src="/gom-logo.svg" alt="GOM" className="w-full h-full object-contain rounded-xl" />
+              </div>
+              <div className="space-y-1.5">
+                <h2 className="text-base font-black text-slate-950 tracking-tight">
+                  {uiT.platform.chooseOneAndroidTitle}
+                </h2>
+                <p className="text-xs font-semibold text-slate-600 leading-relaxed">
+                  {uiT.platform.androidGateBothGeneral}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => void handleTriggerAndroidApkDownload()}
+                disabled={apkBannerBusy}
+                className="w-full min-h-[50px] bg-deep-forest hover:bg-emerald-950 disabled:opacity-75 text-white font-black py-3.5 px-4 rounded-2xl shadow-lg transition-all text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Download size={16} className="shrink-0" />
+                <span>
+                  {apkBannerBusy
+                    ? uiT.platform.startingDownload
+                    : `${uiT.platform.downloadGomApk}${
+                        apkBannerMeta?.available && apkBannerMeta.versionName
+                          ? ` · v${apkBannerMeta.versionName}`
+                          : ''
+                      }`}
+                </span>
+              </button>
+
+              {apkBannerMeta?.available && apkBannerMeta.sizeBytes > 0 && (
+                <p className="text-[10.5px] font-bold text-slate-400 text-center tabular-nums">
+                  {`${uiT.platform.androidCardSubDirect} · GOM.apk (${(apkBannerMeta.sizeBytes / (1024 * 1024)).toFixed(1)} MB)`}
+                </p>
+              )}
+
+              {apkBannerFeedback && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={`px-3.5 py-2.5 rounded-xl text-[11px] font-bold border leading-snug text-center ${
+                    apkBannerFeedback.tone === 'success'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80'
+                      : 'bg-red-50 text-red-700 border-red-200/80'
+                  }`}
+                >
+                  {apkBannerFeedback.message}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-amber-50/90 border border-amber-200/80 rounded-2xl p-4 space-y-2 text-center">
+              <p className="text-xs font-black text-amber-950 flex items-center justify-center gap-1.5">
+                <Smartphone size={14} className="shrink-0" />
+                <span>{uiT.platform.installShortcutBtn}</span>
+              </p>
+              {deferredPrompt ? (
+                <button
+                  type="button"
+                  onClick={() => void handleInstallClick()}
+                  className="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black py-2.5 px-4 rounded-xl text-xs cursor-pointer transition-all"
+                >
+                  {uiT.platform.installShortcutBtn}
+                </button>
+              ) : (
+                <p className="text-[11px] font-semibold text-amber-900 leading-relaxed">
+                  {uiT.platform.shortcutManualHint}
+                </p>
+              )}
+            </div>
+
+            <p className="text-[10.5px] font-semibold text-slate-500 text-center leading-relaxed">
+              {uiT.platform.chooseOneAndroidBody}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Full-screen lock when an Android account bound to APK tries to use Shortcut PWA (or vice versa)
-  if (currentUser && currentUser.role !== 'admin' && androidClientConflict) {
+  if (currentUser && androidClientConflict) {
     const lockedToApk = androidClientConflict === 'native_apk';
     return (
-      <div className="flex-1 flex flex-col items-center justify-center min-h-screen bg-alabaster p-6">
-        <div className="bg-white rounded-3xl p-6 max-w-sm w-full border border-amber-200 shadow-xl space-y-4 text-center">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-deep-forest text-amber-300 flex items-center justify-center shadow-md">
-            <Lock size={24} />
+      <div className="flex-1 flex flex-col min-h-screen bg-alabaster">
+        <header className="safe-top-header bg-deep-forest text-white shrink-0 shadow-md">
+          <div className="h-14 flex items-center justify-between px-5">
+            <h1 className="text-base font-black tracking-widest uppercase text-white">GOM</h1>
+            <LanguageSelector />
           </div>
-          <h2 className="text-base font-black text-slate-950 tracking-tight">
-            {lockedToApk ? uiT.platform.lockedToApkTitle : uiT.platform.lockedToShortcutTitle}
-          </h2>
-          <p className="text-xs font-semibold text-slate-600 leading-relaxed">
-            {lockedToApk ? uiT.platform.lockedToApkBody : uiT.platform.lockedToShortcutBody}
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setAndroidClientConflict(null);
-              void logout();
-            }}
-            className="w-full bg-deep-forest hover:bg-emerald-950 text-white font-black py-3 rounded-xl text-xs cursor-pointer transition-all shadow-md"
-          >
-            {uiT.platform.logoutBtn}
-          </button>
+        </header>
+        <div className="flex-1 flex flex-col items-center justify-center p-6">
+          <div className="bg-white rounded-3xl p-6 max-w-sm w-full border border-amber-200 shadow-xl space-y-4 text-center">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-deep-forest text-amber-300 flex items-center justify-center shadow-md">
+              <Lock size={24} />
+            </div>
+            <h2 className="text-base font-black text-slate-950 tracking-tight">
+              {lockedToApk ? uiT.platform.lockedToApkTitle : uiT.platform.lockedToShortcutTitle}
+            </h2>
+            <p className="text-xs font-semibold text-slate-600 leading-relaxed">
+              {lockedToApk ? uiT.platform.lockedToApkBody : uiT.platform.lockedToShortcutBody}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setAndroidClientConflict(null);
+                void logout();
+              }}
+              className="w-full bg-deep-forest hover:bg-emerald-950 text-white font-black py-3 rounded-xl text-xs cursor-pointer transition-all shadow-md"
+            >
+              {uiT.platform.logoutBtn}
+            </button>
+          </div>
         </div>
       </div>
     );
