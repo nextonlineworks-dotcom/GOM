@@ -62,7 +62,15 @@ interface VerifiedInviterPreview {
   normalizedInviterPhone: string;
 }
 
-export const InviteGiftSection: React.FC = () => {
+export type InviteGiftSectionMode = 'all' | 'invitation' | 'gift';
+
+interface InviteGiftSectionProps {
+  mode?: InviteGiftSectionMode;
+}
+
+export const InviteGiftSection: React.FC<InviteGiftSectionProps> = ({ mode = 'all' }) => {
+  const showInvitation = mode === 'all' || mode === 'invitation';
+  const showGift = mode === 'all' || mode === 'gift';
   const { currentUser, formatPrice, redeemGiftCode, creditInviteGiftReward, language } = useApp();
   const it = useMemo(() => getInviteTranslations(language), [language]);
 
@@ -377,7 +385,7 @@ export const InviteGiftSection: React.FC = () => {
               {uiP.modalTitleIos}
             </h4>
             <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
-              {uiP.iosGateInvite}
+              {mode === 'gift' ? uiP.iosGateGift : uiP.iosGateInvite}
             </p>
           </div>
         </div>
@@ -452,6 +460,8 @@ export const InviteGiftSection: React.FC = () => {
 
   return (
     <div className="space-y-4">
+      {showInvitation && (
+        <>
       {/* CARD 1: Invitation & Gift Bonus Rule Card */}
       <div className="bg-white rounded-[24px] p-4 border border-slate-200/80 shadow-xs space-y-3.5">
         <div className="flex items-start gap-3">
@@ -628,7 +638,11 @@ export const InviteGiftSection: React.FC = () => {
           </div>
         )}
       </div>
+        </>
+      )}
 
+      {showGift && (
+        <>
       {/* CARD 3: Invited by Someone? Card (Invitee — strictly 1 time only) */}
       <div className="bg-white rounded-[24px] p-4 border border-slate-200/80 shadow-xs space-y-3.5">
         <div className="flex items-start justify-between gap-2">
@@ -884,10 +898,12 @@ export const InviteGiftSection: React.FC = () => {
           </div>
         )}
       </div>
+        </>
+      )}
 
       {/* SHARE APK & CODE DIALOG */}
       <AnimatePresence>
-        {showShareDialog && (
+        {showInvitation && showShareDialog && (
           <div
             className="fixed inset-0 z-[80] bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4"
             onClick={() => shareBusy === 'none' && setShowShareDialog(false)}
@@ -955,7 +971,7 @@ export const InviteGiftSection: React.FC = () => {
 
       {/* MY TEAM & RECEIVED GIFTS MODAL */}
       <AnimatePresence>
-        {showMyTeam && (
+        {showInvitation && showMyTeam && (
           <div
             className="fixed inset-0 z-[85] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
             onClick={() => setShowMyTeam(false)}

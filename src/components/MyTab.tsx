@@ -833,7 +833,7 @@ export const MyTab: React.FC<MyTabProps> = ({
 
   const lt = (localT as any)[language] || localT.en;
 
-  const [activeHistoryPanel, setActiveHistoryPanel] = useState<'none' | 'recharges' | 'withdrawals' | 'transactions' | 'orders' | 'referrals' | 'bonuses'>('none');
+  const [activeHistoryPanel, setActiveHistoryPanel] = useState<'none' | 'recharges' | 'withdrawals' | 'transactions' | 'orders' | 'referrals' | 'gifts' | 'bonuses'>('none');
   const [copiedLink, setCopiedLink] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [resetConfirmationInput, setResetConfirmationInput] = useState('');
@@ -1663,7 +1663,8 @@ export const MyTab: React.FC<MyTabProps> = ({
 
           {/* Gift Box & Rewards */}
           <button 
-            onClick={() => setActiveHistoryPanel('referrals')}
+            type="button"
+            onClick={() => setActiveHistoryPanel('gifts')}
             className="w-full py-3 flex items-center justify-between group text-left cursor-pointer transition-colors hover:bg-slate-50/50 -mx-2 px-2 rounded-xl"
           >
             <div className="flex items-center gap-3">
@@ -2219,11 +2220,14 @@ export const MyTab: React.FC<MyTabProps> = ({
                     {activeHistoryPanel === 'bonuses' && localT[language].bonusTransactions}
                     {activeHistoryPanel === 'transactions' && t('completeLedgerLog')}
                     {activeHistoryPanel === 'orders' && t('finishedMatchingTasks')}
-                    {activeHistoryPanel === 'referrals' && getInviteTranslations(language).centerTitle}
+                    {activeHistoryPanel === 'referrals' && getInviteTranslations(language).menuTitle}
+                    {activeHistoryPanel === 'gifts' && (localT[language]?.giftBoxTitle || getInviteTranslations(language).giftBoxTitle)}
                   </h3>
                   <p className="text-[10px] text-slate-400 font-bold mt-0.5">
                     {activeHistoryPanel === 'referrals'
                       ? getInviteTranslations(language).centerSubtitle(INVITE_BONUS_AMOUNT, 'ETB')
+                      : activeHistoryPanel === 'gifts'
+                      ? getInviteTranslations(language).giftBoxSub
                       : activeHistoryPanel === 'bonuses'
                       ? localT[language].bonusSub
                       : t('etbAssetsLedger')}
@@ -2475,9 +2479,14 @@ export const MyTab: React.FC<MyTabProps> = ({
                   )
                 )}
 
-                {/* INVITATION & GIFT BONUS CENTER (4 STACKED CARDS) */}
+                {/* INVITATION PAGE (TEAM & SHARE) */}
                 {activeHistoryPanel === 'referrals' && (
-                  <InviteGiftSection />
+                  <InviteGiftSection mode="invitation" />
+                )}
+
+                {/* GIFT PAGE (INVITED BY SOMEONE & GIFT RECEIVE BOX) */}
+                {activeHistoryPanel === 'gifts' && (
+                  <InviteGiftSection mode="gift" />
                 )}
 
               </div>
