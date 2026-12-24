@@ -123,8 +123,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal, onReq
     const calculateTimeLeft = () => {
       const lastCompleted = new Date(currentUser.lastOrderCompletedAt!).getTime();
       const now = Date.now();
-      const fiveMinutesInMs = 5 * 60 * 1000;
-      const remaining = fiveMinutesInMs - (now - lastCompleted);
+      const oneMinuteInMs = 1 * 60 * 1000;
+      const remaining = oneMinuteInMs - (now - lastCompleted);
       return remaining > 0 ? Math.ceil(remaining / 1000) : 0;
     };
 

@@ -873,6 +873,7 @@ function AppContent() {
 
   const [activeTab, setActiveTab] = useState<UserTab>('home');
   const [openSettingsRequested, setOpenSettingsRequested] = useState(false);
+  const [openRechargeHistoryRequested, setOpenRechargeHistoryRequested] = useState(false);
   const [isAdminView, setIsAdminView] = useState(() => {
     return Boolean(currentUser && (currentUser.role === 'admin' || isSamePhone(currentUser.phoneNumber, '0926193920')));
   });
@@ -1258,10 +1259,13 @@ function AppContent() {
     }
 
     setLastSubmittedRecharge({ amount: baseAmt, bank: rechargeBank, ref: rechargeRef });
-    setRechargeSuccess(true);
+    setRechargeSuccess(false);
     setRechargeRef('');
     setRechargeAmount('');
     setRechargeScreenshot(null);
+    setRechargeModalOpen(false);
+    setActiveTab('my');
+    setOpenRechargeHistoryRequested(true);
   };
 
   const handleWithdrawSubmit = async (e: React.FormEvent) => {
@@ -1867,6 +1871,8 @@ function AppContent() {
                   onToggleAdminView={setIsAdminView}
                   autoOpenSettings={openSettingsRequested}
                   onAutoOpenSettingsHandled={() => setOpenSettingsRequested(false)}
+                  autoOpenRechargeHistory={openRechargeHistoryRequested}
+                  onAutoOpenRechargeHistoryHandled={() => setOpenRechargeHistoryRequested(false)}
                 />
               )}
             </motion.div>

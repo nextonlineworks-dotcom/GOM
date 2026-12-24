@@ -28,7 +28,7 @@ import {
 } from '../utils/notifications';
 
 const ORDER_COOLDOWN_NOTIF_ID = 5501;
-const ORDER_COOLDOWN_MS = 5 * 60 * 1000;
+const ORDER_COOLDOWN_MS = 1 * 60 * 1000;
 const FRESH_BONUS_WINDOW_MS = 30 * 1000;
 
 interface NotificationContextValue {
@@ -440,7 +440,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           void sendUniqueAppNotification(`order:${tx.id}`, {
             title: `Order #${orderNum} Completed`,
             body: hasMoreOrders
-              ? `You earned ${formatPrice(tx.amount)}! Your next order will be ready in 5 minutes.`
+              ? `You earned ${formatPrice(tx.amount)}! Your next order will be ready in 1 minute.`
               : `Congratulations! You earned ${formatPrice(tx.amount)} and completed all ${requiredOrders} orders.`,
             tag: `order-${tx.id}`,
           });
@@ -467,7 +467,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     txSnapshotRef.current = nextMap;
   }, [currentUser, transactions, formatPrice]);
 
-  // 2. Watch 5-minute order cooldown & notify right when 5 minutes arrive (foreground + Android background)
+  // 2. Watch 1-minute order cooldown & notify right when 1 minute arrives (foreground + Android background)
   useEffect(() => {
     if (!currentUser || !currentUser.lastOrderCompletedAt || !isEnabled || !isGranted) {
       if (!currentUser?.lastOrderCompletedAt) {
@@ -495,8 +495,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       return;
     }
 
-    const title = '5 Minutes Arrived — Next Order Ready';
-    const body = 'Your 5-minute wait is over. Open GOM now to complete your next order.';
+    const title = '1 Minute Arrived — Next Order Ready';
+    const body = 'Your 1-minute wait is over. Open GOM now to complete your next order.';
 
     // Schedule native Android AlarmManager notification so it fires even if app is minimized/closed
     void scheduleAppNotification({

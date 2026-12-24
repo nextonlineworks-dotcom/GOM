@@ -3283,7 +3283,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                               className="w-20 bg-white border border-blue-300 rounded-xl px-3 py-1.5 text-xs font-black text-blue-950 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                             />
                             <div className="flex gap-1 flex-wrap">
-                              {[1, 3, 6, 8, 10].map((num) => (
+                              {[1, 3, 6, 9, 10].map((num) => (
                                 <button
                                   key={num}
                                   type="button"
@@ -3706,7 +3706,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                                 Target Orders: <strong className="text-blue-700 font-bold">
                                   {uc.orderCompletionMode === 'all' || (uc.targetOrderNumber && uc.targetOrderNumber >= 10)
                                     ? 'All 10 Orders'
-                                    : `Orders 1 through ${uc.targetOrderNumber || 8}`}
+                                    : `Orders 1 through ${uc.targetOrderNumber || 9}`}
                                 </strong>
                               </span>
                             )}

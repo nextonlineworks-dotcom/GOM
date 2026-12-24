@@ -81,6 +81,8 @@ interface MyTabProps {
   onToggleAdminView?: (open: boolean) => void;
   autoOpenSettings?: boolean;
   onAutoOpenSettingsHandled?: () => void;
+  autoOpenRechargeHistory?: boolean;
+  onAutoOpenRechargeHistoryHandled?: () => void;
 }
 
 const compressImage = (base64Str: string, maxWidth = 800, maxHeight = 800): Promise<string> => {
@@ -262,7 +264,9 @@ export const MyTab: React.FC<MyTabProps> = ({
   prefillRechargeAmount,
   onToggleAdminView,
   autoOpenSettings,
-  onAutoOpenSettingsHandled
+  onAutoOpenSettingsHandled,
+  autoOpenRechargeHistory,
+  onAutoOpenRechargeHistoryHandled
 }) => {
   const { 
     currentUser, 
@@ -1152,6 +1156,13 @@ export const MyTab: React.FC<MyTabProps> = ({
       onAutoOpenSettingsHandled?.();
     }
   }, [autoOpenSettings]);
+
+  useEffect(() => {
+    if (autoOpenRechargeHistory && currentUser) {
+      setActiveHistoryPanel('recharges');
+      onAutoOpenRechargeHistoryHandled?.();
+    }
+  }, [autoOpenRechargeHistory, currentUser, onAutoOpenRechargeHistoryHandled]);
 
   const handleTogglePasskey = async () => {
     if (passkeyBusy) return;

@@ -1239,7 +1239,7 @@ app.post('/api/users/update-stage', async (req, res) => {
       1: 250,
       3: 1050,
       6: 2947,
-      8: 10600,
+      9: 10600,
       10: 29723
     };
 
@@ -2662,7 +2662,7 @@ app.post('/api/unlock-codes/redeem', async (req, res) => {
         1: 250,
         3: 1050,
         6: 2947,
-        8: 10600,
+        9: 10600,
         10: 29723
       };
 

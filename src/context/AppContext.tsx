@@ -410,7 +410,7 @@ export const getSimulatedCostAndBalanceForUser = (
     1: 250,
     3: 1050,
     6: 2947,
-    8: 10600,
+    9: 10600,
     10: 29723
   };
 
@@ -1853,7 +1853,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const r2 = (n: number) => Math.round(n * 100) / 100;
-      const rechargesMap: { [key: number]: number } = { 1: 250, 3: 1050, 6: 2947, 8: 10600, 10: 29723 };
+      const rechargesMap: { [key: number]: number } = { 1: 250, 3: 1050, 6: 2947, 9: 10600, 10: 29723 };
       const isRechargeOrder = rechargesMap[orderId] !== undefined;
 
       // Use locked cost if order was already generated, or generate ONCE when it becomes active
@@ -5434,19 +5434,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const order = orders.find(o => o.id === orderId);
     if (!order) return { success: false, message: 'Order not found.' };
 
-    // Enforce 5 minutes gap between order task completions
+    // Enforce 1 minute gap between order task completions
     if (currentUser.lastOrderCompletedAt) {
       const lastCompleted = new Date(currentUser.lastOrderCompletedAt).getTime();
       const now = Date.now();
-      const fiveMinutesInMs = 5 * 60 * 1000;
+      const oneMinuteInMs = 1 * 60 * 1000;
       const timePassed = now - lastCompleted;
-      if (timePassed < fiveMinutesInMs) {
-        const remainingSeconds = Math.ceil((fiveMinutesInMs - timePassed) / 1000);
+      if (timePassed < oneMinuteInMs) {
+        const remainingSeconds = Math.ceil((oneMinuteInMs - timePassed) / 1000);
         const minutes = Math.floor(remainingSeconds / 60);
         const seconds = remainingSeconds % 60;
         return { 
           success: false, 
-          message: `You must wait at least 5 minutes between completing order tasks. Please wait ${minutes}m ${seconds}s before completing this task.` 
+          message: `You must wait at least 1 minute between completing order tasks. Please wait ${minutes}m ${seconds}s before completing this task.` 
         };
       }
     }
