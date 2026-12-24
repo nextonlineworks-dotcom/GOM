@@ -62,6 +62,15 @@ interface VerifiedInviterPreview {
   normalizedInviterPhone: string;
 }
 
+function maskInviterPhone(phone: string): string {
+  const cleaned = (phone || '').trim();
+  if (!cleaned) return '';
+  if (cleaned.length <= 4) {
+    return `${'*'.repeat(Math.max(0, cleaned.length - 2))}${cleaned.slice(-2)}`;
+  }
+  return `${cleaned.slice(0, -4)}**${cleaned.slice(-2)}`;
+}
+
 export type InviteGiftSectionMode = 'all' | 'invitation' | 'gift';
 
 interface InviteGiftSectionProps {
@@ -680,7 +689,7 @@ export const InviteGiftSection: React.FC<InviteGiftSectionProps> = ({ mode = 'al
                   </p>
                   {inviteState.boundInviterPhone && (
                     <p className="text-slate-300 font-mono">
-                      {it.phoneLabel}: <strong className="text-white">{inviteState.boundInviterPhone}</strong>
+                      {it.phoneLabel}: <strong className="text-white">{maskInviterPhone(inviteState.boundInviterPhone)}</strong>
                     </p>
                   )}
                 </div>
@@ -763,7 +772,7 @@ export const InviteGiftSection: React.FC<InviteGiftSectionProps> = ({ mode = 'al
                     {it.nameLabel}: <strong className="text-slate-950">{verifiedInviter.inviterName}</strong>
                   </p>
                   <p className="font-mono">
-                    {it.phoneLabel}: <strong className="text-slate-950">{verifiedInviter.inviterPhone}</strong>
+                    {it.phoneLabel}: <strong className="text-slate-950">{maskInviterPhone(verifiedInviter.inviterPhone)}</strong>
                   </p>
                 </div>
                 <button
