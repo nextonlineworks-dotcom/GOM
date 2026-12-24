@@ -153,7 +153,7 @@ const customVerifyT = {
     taxPending: 'Pending Withdrawal',
     taxPaymentRequired: '⚠️ Tax Payment Required',
     taxDesc: (amountStr: string) => `According to regulatory guidelines, a 10% release tax (${amountStr}) must be paid within the mandatory 2-hour window before releasing the transfer.`,
-    payTo: 'Pay Release Tax To (CBE)',
+    payTo: 'Pay Release Tax To',
     copyCbe: 'Copy CBE Account',
     copiedAlert: 'CBE account number copied to clipboard!',
     taxRefLabel: 'Tax Reference Number (FT Code)',
@@ -237,7 +237,7 @@ const customVerifyT = {
     taxPending: 'በመጠባበቅ ላይ ያለ ማውጣት',
     taxPaymentRequired: '⚠️ የታክስ ክፍያ ያስፈልጋል',
     taxDesc: (amountStr: string) => `በመመሪያው መሰረት ዝውውሩን ከመልቀቅዎ በፊት 10% የመልቀቂያ ታክስ (${amountStr}) በተሰጠው የ2 ሰዓታት ገደብ ውስጥ መከፈል አለበት።`,
-    payTo: 'የመልቀቂያ ታክሱን ለ (CBE) ይክፈሉ',
+    payTo: 'የመልቀቂያ ታክሱን የሚከፈልበት ሂሳብ',
     copyCbe: 'የCBE አካውንት ኮፒ አድርግ',
     copiedAlert: 'የCBE አካውንት ቁጥር ኮፒ ተደርጓል!',
     taxRefLabel: 'የታክስ ማጣቀሻ ቁጥር (FT Code)',
@@ -3513,25 +3513,24 @@ export const MyTab: React.FC<MyTabProps> = ({
                           <p className="mb-2">
                             {cvt.taxDesc(formatPrice(taxAmount))}
                           </p>
-                          <div className="bg-white border border-slate-200/50 p-3.5 rounded-xl text-center space-y-2.5">
-                            <div>
-                              <span className="block text-[9px] font-black uppercase tracking-wider text-slate-400">
-                                {cvt.payTo}
+                          <div className="bg-slate-900 border border-slate-800 p-3.5 rounded-xl text-left space-y-2.5">
+                            <span className="block text-[9px] font-black uppercase tracking-wider text-slate-400">
+                              {cvt.payTo}
+                            </span>
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white/5 px-3 py-2.5 rounded-lg border border-amber-400/25">
+                              <span className="text-xs font-bold text-amber-200 leading-snug">
+                                {getUiTranslations(language).recharge.contactCsForAccount}
                               </span>
-                              <span className="block text-sm font-black text-slate-900 font-mono tracking-widest select-all bg-slate-100 px-3 py-1.5 rounded-lg mt-1 inline-block">
-                                1000419524747
-                              </span>
+                              <a
+                                href="https://t.me/gom_support_et"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-3 py-1.5 rounded-lg font-black transition-all text-[11px] flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-md bg-amber-400 hover:bg-amber-300 text-slate-950 active:scale-95 no-underline"
+                              >
+                                <Headphones size={13} className="shrink-0" />
+                                <span>{getUiTranslations(language).recharge.customerServiceBtn}</span>
+                              </a>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigator.clipboard.writeText('1000419524747');
-                                alert(cvt.copiedAlert);
-                              }}
-                              className="w-full bg-slate-900 hover:bg-slate-800 text-white font-black text-[9.5px] uppercase tracking-wider py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-[0.98]"
-                            >
-                              📋 {cvt.copyCbe}
-                            </button>
                           </div>
                         </div>
 
