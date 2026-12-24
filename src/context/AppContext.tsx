@@ -125,7 +125,7 @@ export function generateUniqueProductOverrides(
   const overrides: { id: number; productName: string; productImage: string }[] = [];
   const usedImages = new Set<string>();
 
-  for (let id = 1; id <= 15; id++) {
+  for (let id = 1; id <= 10; id++) {
     const pool = ALTERNATIVE_PRODUCTS_POOLS[id] || [];
     const baseProd = INITIAL_PRODUCTS_RAW.find(p => p.id === id) || {
       productName: `Order Product ${id}`,
@@ -171,7 +171,7 @@ export function sanitizeUserOverrides(user: User): User {
   const sanitizedOverrides: { id: number; productName: string; productImage: string }[] = [];
   let hasChange = false;
 
-  for (let id = 1; id <= 15; id++) {
+  for (let id = 1; id <= 10; id++) {
     const existing = currentOverrides.find(o => o.id === id);
     const pool = ALTERNATIVE_PRODUCTS_POOLS[id] || [];
     const baseProd = INITIAL_PRODUCTS_RAW.find(p => p.id === id) || {
@@ -407,34 +407,30 @@ export const getSimulatedCostAndBalanceForUser = (
   const simulatedWalletsBefore: { [key: number]: number } = {};
 
   const recharges: { [key: number]: number } = {
-    1: 50,
-    4: 399,
-    8: 2497,
-    12: 10832,
-    15: 26600
+    1: 250,
+    3: 1050,
+    6: 2947,
+    8: 10600,
+    10: 29723
   };
 
+  // Total cycle earnings: 1200+2400+5200+8500+12800+19500+27600+38900+52400+85000 = 253,500 ETB (> 250,000 ETB)
   const baseTargetRewards: { [key: number]: number } = {
-    1: 280,
-    2: 320,
-    3: 405,
-    4: 520,
-    5: 1150,
-    6: 2100,
-    7: 6478,
-    8: 8200,
-    9: 9500,
-    10: 11000,
-    11: 13465,
-    12: 22000,
-    13: 30000,
-    14: 38865,
-    15: 50000
+    1: 1200,
+    2: 2400,
+    3: 5200,
+    4: 8500,
+    5: 12800,
+    6: 19500,
+    7: 27600,
+    8: 38900,
+    9: 52400,
+    10: 85000
   };
 
   let currentWallet = 1500;
 
-  for (let k = 1; k <= 15; k++) {
+  for (let k = 1; k <= 10; k++) {
     const isRechargeOrder = recharges[k] !== undefined;
     const existingLock = userLockedCosts ? userLockedCosts[k] : undefined;
 
@@ -683,7 +679,7 @@ interface AppContextProps {
   // Order logic
   addToCart: (id: number) => void;
   submitOrder: (id: number) => Promise<{ success: boolean; message: string }>;
-  resetOrderCycle: () => Promise<{ success: boolean; message: string }>; // Reset all 15 tasks for testing
+  resetOrderCycle: () => Promise<{ success: boolean; message: string }>; // Reset all 10 tasks for testing
 
   // Admin Config
   updateScalingMultiplier: (multiplier: number) => void;
@@ -1657,7 +1653,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             localStorage.setItem('gom_scaling_multiplier', String(dbConfig.scalingMultiplier));
           }
           if (dbConfig.productCosts) {
-            const sanitizedCosts = dbConfig.productCosts.map((p: any) => p.id === 1 ? { ...p, baseCost: 800 } : p);
+            const sanitizedCosts = dbConfig.productCosts
+              .filter((p: any) => p.id >= 1 && p.id <= 10)
+              .map((p: any) => p.id === 1 ? { ...p, baseCost: 800 } : p);
             setProductCosts(sanitizedCosts);
             localStorage.setItem('gom_product_costs', JSON.stringify(sanitizedCosts));
           }
@@ -1822,7 +1820,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     userSeed = Math.abs(userSeed);
 
-    const activeProductCosts = productCosts;
+    const activeProductCosts = productCosts.filter(p => p.id >= 1 && p.id <= 10);
     const simulation = getSimulatedCostAndBalanceForUser(
       currentUser.id,
       productCosts,
@@ -1855,7 +1853,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const r2 = (n: number) => Math.round(n * 100) / 100;
-      const rechargesMap: { [key: number]: number } = { 1: 50, 4: 399, 8: 2497, 12: 10832, 15: 26600 };
+      const rechargesMap: { [key: number]: number } = { 1: 250, 3: 1050, 6: 2947, 8: 10600, 10: 29723 };
       const isRechargeOrder = rechargesMap[orderId] !== undefined;
 
       // Use locked cost if order was already generated, or generate ONCE when it becomes active
@@ -1873,10 +1871,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           cost = r2(Math.max(10, walletBefore - 3.50));
         }
 
+        // Total cycle earnings: 253,500 ETB (> 250,000 ETB)
         const baseTargetRewards: { [key: number]: number } = {
-          1: 280, 2: 320, 3: 405, 4: 520, 5: 1150, 6: 2100, 7: 6478,
-          8: 8200, 9: 9500, 10: 11000, 11: 13465, 12: 22000, 13: 30000,
-          14: 38865, 15: 50000
+          1: 1200, 2: 2400, 3: 5200, 4: 8500, 5: 12800,
+          6: 19500, 7: 27600, 8: 38900, 9: 52400, 10: 85000
         };
         const prevReward = orderId > 1 ? (simulatedRewards as any)?.[orderId - 1] || 0 : 0;
         let reward = baseTargetRewards[orderId] || r2(cost * 0.35);
@@ -2210,7 +2208,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       referredBy = referrer.id;
-      initialBalance = 1696; // 1500 welcome + 196 bonus
+      initialBalance = 1500 + INVITE_BONUS_AMOUNT; // 1500 welcome + invite bonus
 
       // Referral bonus transaction for new user
       additionalTxs.push({
@@ -2218,10 +2216,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         userId: userId,
         userPhone: trimmedPhone,
         type: 'referral_bonus',
-        amount: 196,
+        amount: INVITE_BONUS_AMOUNT,
         status: 'completed',
         createdAt: new Date().toISOString(),
-        description: `Registration referral bonus of 196 ETB credited (Invited by ${referrer.phoneNumber}).`
+        description: `Registration referral bonus of ${INVITE_BONUS_AMOUNT} ETB credited (Invited by ${referrer.phoneNumber}).`
       });
 
       // Referral bonus transaction for referrer
@@ -2230,10 +2228,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         userId: referrer.id,
         userPhone: referrer.phoneNumber,
         type: 'referral_bonus',
-        amount: 196,
+        amount: INVITE_BONUS_AMOUNT,
         status: 'completed',
         createdAt: new Date().toISOString(),
-        description: `Referral Reward of 196 ETB credited for inviting ${trimmedPhone}.`
+        description: `Referral Reward of ${INVITE_BONUS_AMOUNT} ETB credited for inviting ${trimmedPhone}.`
       });
     }
 
@@ -2309,8 +2307,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (referrerToUpdate) {
           const updatedReferrer = {
             ...referrerToUpdate,
-            walletBalance: referrerToUpdate.walletBalance + 196,
-            referralEarnings: (referrerToUpdate.referralEarnings || 0) + 196,
+            walletBalance: referrerToUpdate.walletBalance + INVITE_BONUS_AMOUNT,
+            referralEarnings: (referrerToUpdate.referralEarnings || 0) + INVITE_BONUS_AMOUNT,
             referralCount: (referrerToUpdate.referralCount || 0) + 1
           };
           await fetch('/api/users', {
@@ -2328,8 +2326,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (u.id === referredBy) {
             return {
               ...u,
-              walletBalance: u.walletBalance + 196,
-              referralEarnings: (u.referralEarnings || 0) + 196,
+              walletBalance: u.walletBalance + INVITE_BONUS_AMOUNT,
+              referralEarnings: (u.referralEarnings || 0) + INVITE_BONUS_AMOUNT,
               referralCount: (u.referralCount || 0) + 1
             };
           }
@@ -2364,15 +2362,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         localStorage.setItem('gom_device_registered_phone', trimmedPhone);
       }
 
-      await logAudit(userId, trimmedPhone, 'REGISTER', `Successfully registered. Automatically credited 1500 Welcome Bonus.${referredBy ? ' Plus 196 referral bonus.' : ''}`);
+      await logAudit(userId, trimmedPhone, 'REGISTER', `Successfully registered. Automatically credited 1500 Welcome Bonus.${referredBy ? ` Plus ${INVITE_BONUS_AMOUNT} referral bonus.` : ''}`);
       if (referredBy) {
         const referrerToUpdate = freshUsers.find(u => u.id === referredBy);
         if (referrerToUpdate) {
-          await logAudit(referrerToUpdate.id, referrerToUpdate.phoneNumber, 'REFERRAL_BONUS', `Referred ${trimmedPhone}. Credited +196 ETB.`);
+          await logAudit(referrerToUpdate.id, referrerToUpdate.phoneNumber, 'REFERRAL_BONUS', `Referred ${trimmedPhone}. Credited +${INVITE_BONUS_AMOUNT} ETB.`);
         }
       }
 
-      return { success: true, message: `Registration successful! Welcome bonus of 1500 ETB credited.${referredBy ? ' Additional 196 ETB referral bonus credited!' : ''}` };
+      return { success: true, message: `Registration successful! Welcome bonus of 1500 ETB credited.${referredBy ? ` Additional ${INVITE_BONUS_AMOUNT} ETB referral bonus credited!` : ''}` };
     } catch (e) {
       console.error("Error committing registration batch to Firestore, falling back to local storage:", e);
       
@@ -2383,8 +2381,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (u.id === referredBy) {
             return {
               ...u,
-              walletBalance: u.walletBalance + 196,
-              referralEarnings: (u.referralEarnings || 0) + 196,
+              walletBalance: u.walletBalance + INVITE_BONUS_AMOUNT,
+              referralEarnings: (u.referralEarnings || 0) + INVITE_BONUS_AMOUNT,
               referralCount: (u.referralCount || 0) + 1
             };
           }
@@ -2416,7 +2414,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           userId: newUser.id,
           userPhone: trimmedPhone,
           action: 'REGISTER',
-          details: `Successfully registered (Local Fallback). Automatically credited 1500 Welcome Bonus.${referredBy ? ' Plus 196 referral bonus.' : ''}`,
+          details: `Successfully registered (Local Fallback). Automatically credited 1500 Welcome Bonus.${referredBy ? ` Plus ${INVITE_BONUS_AMOUNT} referral bonus.` : ''}`,
           createdAt: new Date().toISOString()
         },
         ...(referredBy ? [{
@@ -2424,7 +2422,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           userId: referredBy,
           userPhone: users.find(u => u.id === referredBy)?.phoneNumber || '',
           action: 'REFERRAL_BONUS',
-          details: `Referred ${trimmedPhone}. Credited +196 ETB (Local Fallback).`,
+          details: `Referred ${trimmedPhone}. Credited +${INVITE_BONUS_AMOUNT} ETB (Local Fallback).`,
           createdAt: new Date().toISOString()
         }] : []),
         ...auditLogs
@@ -2432,7 +2430,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setAuditLogs(localLogs);
       localStorage.setItem('gom_audit_logs', JSON.stringify(localLogs));
 
-      return { success: true, message: `Registration successful (Offline Fallback)! Welcome bonus of 1500 ETB credited.${referredBy ? ' Additional 196 ETB referral bonus credited!' : ''}` };
+      return { success: true, message: `Registration successful (Offline Fallback)! Welcome bonus of 1500 ETB credited.${referredBy ? ` Additional ${INVITE_BONUS_AMOUNT} ETB referral bonus credited!` : ''}` };
     }
   };
 
@@ -3589,7 +3587,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     return {
       success: true,
-      message: 'Standard 15-order system active.',
+      message: 'Standard 10-order system active.',
       rechargeAmount: 0,
     };
   };
@@ -4381,12 +4379,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : (type === 'white_screen' || type === 'WHITE_SCREEN_LOCK') 
             ? 'white_screen' 
             : 'order_completion';
-      const signedCode = generateSignedUnlockCode(targetPhoneClean, signedType, 1440, isOrder ? String(options?.targetOrderNumber || 15) : '');
+      const signedCode = generateSignedUnlockCode(targetPhoneClean, signedType, 1440, isOrder ? String(options?.targetOrderNumber || 10) : '');
       
       const phoneTail = targetPhoneClean.replace(/[^0-9]/g, '').slice(-4) || '9999';
       let defaultCode = `${prefix}-${phoneTail}-${Math.floor(100000 + Math.random() * 900000)}`;
       if (isOrder) {
-        const ordNum = options?.targetOrderNumber || 15;
+        const ordNum = options?.targetOrderNumber || 10;
         const rand4 = Math.floor(1000 + Math.random() * 9000);
         defaultCode = `ORD-${phoneTail}-${ordNum}-${rand4}`;
       }
@@ -4403,7 +4401,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           body: JSON.stringify({
             type,
             targetPhone: targetPhoneClean,
-            orderNumber: options?.targetOrderNumber || 15,
+            orderNumber: options?.targetOrderNumber || 10,
             mode: options?.orderCompletionMode || 'all',
             customCode: options?.customCode,
             expires_at: options?.expiresAt,
@@ -4523,8 +4521,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
 
           if (data.code_type === 'ORDER_COMPLETION' || data.action === 'ORDER_COMPLETED' || data.type === 'order_completion') {
-            const targetOrd = Number(data.targetOrderNumber) || 15;
-            const isAll = targetOrd >= 15;
+            const targetOrd = Number(data.targetOrderNumber) || 10;
+            const isAll = targetOrd >= 10;
             const completedIds: number[] = [];
             for (let i = 1; i <= targetOrd; i++) {
               completedIds.push(i);
@@ -4532,7 +4530,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             if (currentUser) {
               const existingCompleted = currentUser.completedOrderIds || [];
               const mergedCompleted = Array.from(new Set([...existingCompleted, ...completedIds])).sort((a, b) => a - b);
-              const nextIndex = isAll ? 15 : Math.max(targetOrd, currentUser.currentOrderIndex || 0);
+              const nextIndex = isAll ? 10 : Math.max(targetOrd, currentUser.currentOrderIndex || 0);
 
               for (let i = 1; i <= targetOrd; i++) {
                 localStorage.removeItem(`gom_cart_${currentUser.id}_${i}`);
@@ -4701,7 +4699,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         if (cryptoCheck.valid && !cryptoCheck.expired) {
           const detType = cryptoCheck.detectedType || (normClean.startsWith('TL') ? 'tax_timelock' : normClean.startsWith('NR') ? 'next_round' : normClean.startsWith('WS') ? 'white_screen' : 'order_completion');
-          const resolvedOrdNum = (cryptoCheck as any).detectedOrderNumber || 15;
+          const resolvedOrdNum = (cryptoCheck as any).detectedOrderNumber || 10;
           matched = {
             id: `UC-CRYPTO-${normClean}`,
             code: cleanCode,
@@ -4710,13 +4708,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             targetPhone: userPhone,
             target_user_id: currentUser?.id || userPhone,
             targetOrderNumber: resolvedOrdNum,
-            orderCompletionMode: resolvedOrdNum >= 15 ? 'all' : 'up_to',
+            orderCompletionMode: resolvedOrdNum >= 10 ? 'all' : 'up_to',
             createdAt: new Date().toISOString(),
             status: 'active'
           };
         } else if (normClean.startsWith('ORD')) {
           const parts = cleanCode.split('-');
-          let embeddedOrderNum = 15;
+          let embeddedOrderNum = 10;
           if (parts.length >= 3 && !isNaN(Number(parts[2]))) {
             embeddedOrderNum = Number(parts[2]);
           } else if (parts.length >= 2 && !isNaN(Number(parts[1]))) {
@@ -4736,7 +4734,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               targetPhone: userPhone,
               target_user_id: currentUser?.id,
               targetOrderNumber: embeddedOrderNum,
-              orderCompletionMode: embeddedOrderNum >= 15 ? 'all' : 'up_to',
+              orderCompletionMode: embeddedOrderNum >= 10 ? 'all' : 'up_to',
               createdAt: new Date().toISOString(),
               status: 'active'
             };
@@ -4863,9 +4861,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       if (matched.type === 'order_completion' || matched.code_type === 'ORDER_COMPLETION' || normClean.startsWith('ORD')) {
-        const targetOrderNum = Number(matched.targetOrderNumber) || 15;
-        const isAll = matched.orderCompletionMode === 'all' || targetOrderNum >= 15;
-        const maxStage = isAll ? 15 : Math.max(1, Math.min(15, targetOrderNum));
+        const targetOrderNum = Number(matched.targetOrderNumber) || 10;
+        const isAll = matched.orderCompletionMode === 'all' || targetOrderNum >= 10;
+        const maxStage = isAll ? 10 : Math.max(1, Math.min(10, targetOrderNum));
         
         const completedIds: number[] = [];
         for (let i = 1; i <= maxStage; i++) {
@@ -5067,7 +5065,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             code_type: 'ORDER_COMPLETION',
             targetPhone: params.targetPhone,
             targetOrderNumber: params.orderNumber,
-            orderCompletionMode: params.mode || (params.orderNumber >= 15 ? 'all' : 'up_to'),
+            orderCompletionMode: params.mode || (params.orderNumber >= 10 ? 'all' : 'up_to'),
             status: 'active',
             createdAt: new Date().toISOString(),
             createdBy: currentUser?.phoneNumber || 'Admin'
@@ -5084,7 +5082,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const res = await generateUnlockCode('order_completion', {
       targetPhone: params.targetPhone,
       targetOrderNumber: params.orderNumber,
-      orderCompletionMode: params.mode || (params.orderNumber >= 15 ? 'all' : 'up_to'),
+      orderCompletionMode: params.mode || (params.orderNumber >= 10 ? 'all' : 'up_to'),
       customCode: params.customCode,
       expiresAt: params.expiresAt
     });
@@ -5714,7 +5712,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           productCosts: sanitized
         })
       });
-      await logAudit('ADMIN', 'ADMIN', 'CONFIG_ALL_PRODUCTS', `Updated and progressively auto-scaled all 15 product levels according to progressive greater-than cost constraints.`);
+      await logAudit('ADMIN', 'ADMIN', 'CONFIG_ALL_PRODUCTS', `Updated and progressively auto-scaled all 10 product levels according to progressive greater-than cost constraints.`);
     } catch (e) {
       console.error("Error updating all product costs, falling back to local storage:", e);
       setProductCosts(sanitized);

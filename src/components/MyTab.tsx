@@ -1549,7 +1549,7 @@ export const MyTab: React.FC<MyTabProps> = ({
             </div>
           </button>
 
-          {/* Invitation (200 ETB per person, unlocked after assigned orders) */}
+          {/* Invitation (500 ETB per person, unlocked after assigned orders) */}
           <button
             type="button"
             onClick={() => setActiveHistoryPanel('referrals')}

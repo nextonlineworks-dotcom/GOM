@@ -7,7 +7,7 @@ import { sha256 } from 'js-sha256';
 import type { Language } from './translations';
 import { getInviteTranslations } from './inviteTranslations';
 
-export const INVITE_BONUS_AMOUNT = 200;
+export const INVITE_BONUS_AMOUNT = 500;
 export const REWARD_UNIT = 'ETB';
 export const APP_NAME = 'GOM';
 export const APK_FILE_NAME = 'GOM.apk';

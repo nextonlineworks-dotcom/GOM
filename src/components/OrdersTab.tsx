@@ -319,7 +319,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal, onReq
         </div>
       )}
 
-      {/* SEQUENTIAL LIST OF 15 ORDERS */}
+      {/* SEQUENTIAL LIST OF 10 ORDERS */}
       <div className="space-y-4">
         {orders.map((order, idx) => {
           const isLocked = order.status === 'locked';

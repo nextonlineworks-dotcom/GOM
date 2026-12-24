@@ -73,43 +73,8 @@ export const INITIAL_PRODUCTS_RAW = [
     id: 10,
     productName: "Hyperion Quantum Elite Workspace Station",
     productImage: "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=400&auto=format&fit=crop&q=60",
-    baseCost: 24700,
-    rewardMultiplier: 0.40, // 40% reward
-  },
-  {
-    id: 11,
-    productName: "Enterprise Quantum Core Server Rack",
-    productImage: "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=400&auto=format&fit=crop&q=60",
-    baseCost: 37000,
-    rewardMultiplier: 0.35, // 35% reward
-  },
-  {
-    id: 12,
-    productName: "Ultimate Pro Holographic AI Studio",
-    productImage: "https://images.unsplash.com/photo-1600132806370-bf17e65e942f?w=400&auto=format&fit=crop&q=60",
-    baseCost: 55000,
-    rewardMultiplier: 0.70, // 70% reward
-  },
-  {
-    id: 13,
-    productName: "Quantum Neural Supercomputer Unit",
-    productImage: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=400&auto=format&fit=crop&q=60",
-    baseCost: 82000,
-    rewardMultiplier: 0.65, // 65% reward
-  },
-  {
-    id: 14,
-    productName: "Industrial Silicon Processing Cluster",
-    productImage: "https://images.unsplash.com/photo-1517077304055-6e89abbf09b0?w=400&auto=format&fit=crop&q=60",
-    baseCost: 125000,
-    rewardMultiplier: 0.60, // 60% reward
-  },
-  {
-    id: 15,
-    productName: "Global Satellite Uplink Mainframe",
-    productImage: "https://images.unsplash.com/photo-1541185933-ef5d8ed016c2?w=400&auto=format&fit=crop&q=60",
-    baseCost: 190000,
-    rewardMultiplier: 1.50, // 150% reward
+    baseCost: 199723,
+    rewardMultiplier: 0.43, // ~85,000 ETB reward
   }
 ];
 

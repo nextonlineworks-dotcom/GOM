@@ -16,7 +16,7 @@ export interface FixedMaterialLevelConfig {
   minWithdrawBankETB: number;
 }
 
-// Pre-Assigned Material mode has been removed; the system uses the standard 15-order cycle.
+// Pre-Assigned Material mode has been removed; the system uses the standard 10-order cycle.
 export const FIXED_MATERIAL_LEVELS: FixedMaterialLevelConfig[] = [];
 
 export function getFixedLevelConfig(_level?: number | null): FixedMaterialLevelConfig | undefined {
@@ -36,7 +36,7 @@ export function getUserMaterialMode(_user?: Pick<User, 'materialMode' | 'fixedLe
 }
 
 export function getUserRequiredOrderCount(_user?: Pick<User, 'materialMode' | 'fixedLevel'> | null): number {
-  return 15;
+  return 10;
 }
 
 export function getUserMinWithdrawETB(

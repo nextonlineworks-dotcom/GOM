@@ -8,7 +8,7 @@ import type { Language } from './translations';
 const APP_NAME = 'GOM';
 const APK_FILE_NAME = 'GOM.apk';
 const REWARD_UNIT = 'ETB';
-const INVITE_BONUS_AMOUNT = 200;
+const INVITE_BONUS_AMOUNT = 500;
 const INVITER_PREFIX = 'GOM-INV-';
 const GIFT_PREFIX = 'GOM-GIFT-';
 

@@ -354,7 +354,7 @@ export const AdminPhonePicker: React.FC<AdminPhonePickerProps> = ({
                         {formatPrice ? formatPrice(acc.walletBalance) : `${acc.walletBalance.toLocaleString()} ETB`}
                       </span>
                       <span>•</span>
-                      <span>{acc.completedCount}/15 orders</span>
+                      <span>{acc.completedCount}/10 orders</span>
                     </div>
                   </div>
 
@@ -592,13 +592,13 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
     if (unlockType === 'order_completion') {
       const res = await generateOrderCode({
         targetPhone: targetPhoneClean,
-        orderNumber: orderCompletionMode === 'all' ? 15 : orderTargetNumber,
+        orderNumber: orderCompletionMode === 'all' ? 10 : orderTargetNumber,
         mode: orderCompletionMode,
         customCode: unlockCustomCode.trim() || undefined
       });
       if (res.success && res.code) {
         setUnlockSuccessCode(res.code);
-        setUnlockSuccessMsg(res.message || `Order completion code generated and pre-bound to ${targetPhoneClean} (Order #${orderCompletionMode === 'all' ? 15 : orderTargetNumber})!`);
+        setUnlockSuccessMsg(res.message || `Order completion code generated and pre-bound to ${targetPhoneClean} (Order #${orderCompletionMode === 'all' ? 10 : orderTargetNumber})!`);
         setUnlockCustomCode('');
       } else {
         setUnlockError(res.message || 'Failed to generate order completion code.');
@@ -987,8 +987,8 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
   const handleAdminUpdateStageSubmit = async (userId: string) => {
     const stageStr = userStageInputs[userId];
     const stageNum = Number(stageStr);
-    if (!stageStr || isNaN(stageNum) || stageNum < 1 || stageNum > 15) {
-      alert("Please enter a valid level stage from 1 to 15.");
+    if (!stageStr || isNaN(stageNum) || stageNum < 1 || stageNum > 10) {
+      alert("Please enter a valid level stage from 1 to 10.");
       return;
     }
     const res = await adminUpdateUserStage(userId, stageNum);
@@ -2238,7 +2238,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                     </div>
                     <div className="bg-slate-50 p-1.5 rounded-lg">
                       <span className="block text-[8px] text-slate-400 uppercase font-bold">Task Stage</span>
-                      <span className="font-extrabold text-bronze">Order {Math.min(15, user.currentOrderIndex + 1)}/15</span>
+                      <span className="font-extrabold text-bronze">Order {Math.min(10, user.currentOrderIndex + 1)}/10</span>
                     </div>
                   </div>
 
@@ -2310,7 +2310,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                                       {formatPrice(member.walletBalance)}
                                     </div>
                                     <div className="text-[8px] text-bronze font-black">
-                                      Order {Math.min(15, member.currentOrderIndex + 1)}/15
+                                      Order {Math.min(10, member.currentOrderIndex + 1)}/10
                                     </div>
                                   </div>
                                 </div>
@@ -2386,7 +2386,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                           className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-bronze"
                         >
                           <option value="">Select Level...</option>
-                          {Array.from({ length: 15 }, (_, i) => i + 1).map(level => (
+                          {Array.from({ length: 10 }, (_, i) => i + 1).map(level => (
                             <option key={level} value={level}>Level {level}</option>
                           ))}
                         </select>
@@ -2501,10 +2501,10 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                       onClick={() => {
                         const currentL1Prod = productCosts.find(p => p.id === 1);
                         const currentL1Cost = currentL1Prod?.baseCost || 975;
-                        if (confirm(`Are you sure you want to reset and auto-scale all level material costs progressively using this multiplier? Level 1 cost of ${currentL1Cost} ETB will be used as the base, and Level 2-15 will be dynamically scaled and progressive constraints will be enforced.`)) {
+                        if (confirm(`Are you sure you want to reset and auto-scale all level material costs progressively using this multiplier? Level 1 cost of ${currentL1Cost} ETB will be used as the base, and Level 2-10 will be dynamically scaled and progressive constraints will be enforced.`)) {
                           const newCosts = [];
                           const base = currentL1Cost;
-                          for (let level = 1; level <= 15; level++) {
+                          for (let level = 1; level <= 10; level++) {
                             const cost = Math.round(base * Math.pow(scalingMultiplier, level - 1));
                             const defaultPct = level === 1 ? 25 : 
                                                level === 2 ? 27 : 
@@ -2520,7 +2520,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                             });
                           }
                           updateAllProductCosts(newCosts);
-                          alert("All 15 product level costs and commissions have been auto-scaled successfully with progressive constraints!");
+                          alert("All 10 product level costs and commissions have been auto-scaled successfully with progressive constraints!");
                         }
                       }}
                       className="bg-bronze hover:bg-bronze-hover text-white text-[9px] uppercase tracking-wider px-2.5 py-1 rounded-lg transition-colors cursor-pointer font-extrabold ml-2"
@@ -2543,7 +2543,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
             {/* Individual base costs update */}
             <div className="space-y-2.5">
               <span className="block text-xs font-extrabold text-slate-400 uppercase tracking-wider">Configure Base Level & Rewards</span>
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((level) => {
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((level) => {
                 const currentProd = productCosts.find(p => p.id === level);
                 const currentCost = currentProd?.baseCost || 975;
                 const currentRewardPercent = Math.round((currentProd?.rewardMultiplier || 0.15) * 100);
@@ -3179,7 +3179,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                       <Zap size={14} className="text-blue-600" /> Order Completion Code
                     </span>
                     <span className="text-[10px] text-slate-500 mt-1">
-                      Complete specific order (e.g. #12) or all 15 orders via Reset Cycle double-tap.
+                      Complete specific order (e.g. #8) or all 10 orders via Reset Cycle double-tap.
                     </span>
                   </button>
                 </div>
@@ -3254,7 +3254,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                             type="button"
                             onClick={() => {
                               setOrderCompletionMode('all');
-                              setOrderTargetNumber(15);
+                              setOrderTargetNumber(10);
                             }}
                             className={`flex-1 py-1.5 px-2 rounded-xl font-bold text-xs border transition-all cursor-pointer ${
                               orderCompletionMode === 'all'
@@ -3262,7 +3262,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                                 : 'bg-white text-blue-900 border-blue-200 hover:bg-blue-100/50'
                             }`}
                           >
-                            Complete All 15 Orders
+                            Complete All 10 Orders
                           </button>
                         </div>
                       </div>
@@ -3277,13 +3277,13 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                             <input
                               type="number"
                               min={1}
-                              max={15}
+                              max={10}
                               value={orderTargetNumber}
-                              onChange={(e) => setOrderTargetNumber(Math.max(1, Math.min(15, parseInt(e.target.value) || 1)))}
+                              onChange={(e) => setOrderTargetNumber(Math.max(1, Math.min(10, parseInt(e.target.value) || 1)))}
                               className="w-20 bg-white border border-blue-300 rounded-xl px-3 py-1.5 text-xs font-black text-blue-950 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                             />
                             <div className="flex gap-1 flex-wrap">
-                              {[5, 10, 12, 14, 15].map((num) => (
+                              {[1, 3, 6, 8, 10].map((num) => (
                                 <button
                                   key={num}
                                   type="button"
@@ -3304,12 +3304,12 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                     </div>
 
                     {(() => {
-                      const targetOrd = orderCompletionMode === 'all' ? 15 : orderTargetNumber;
+                      const targetOrd = orderCompletionMode === 'all' ? 10 : orderTargetNumber;
                       const { simulatedBalances, simulatedRewards } = getSimulatedCostAndBalanceForUser(
                         'admin_preview',
                         productCosts
                       );
-                      const bal = (simulatedBalances as any)?.[targetOrd] || 195033;
+                      const bal = (simulatedBalances as any)?.[targetOrd] || 255000;
                       const totalRewards = Object.entries(simulatedRewards as any || {})
                         .filter(([k]) => Number(k) <= targetOrd)
                         .reduce((sum, [, v]) => sum + (Number(v) || 0), 0);
@@ -3333,7 +3333,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                     })()}
 
                     <div className="bg-white/80 border border-blue-200/80 rounded-xl p-2.5 text-[11px] text-blue-900 font-medium">
-                      📱 <strong>User Instructions:</strong> When user receives this code, they navigate to the <strong>Orders tab</strong> and <strong>double-tap the "Reset Cycle" button in the header</strong>. Entering this code will instantly mark orders 1 through {orderCompletionMode === 'all' ? 15 : orderTargetNumber} as completed and add the total balance into their wallet!
+                      📱 <strong>User Instructions:</strong> When user receives this code, they navigate to the <strong>Orders tab</strong> and <strong>double-tap the "Reset Cycle" button in the header</strong>. Entering this code will instantly mark orders 1 through {orderCompletionMode === 'all' ? 10 : orderTargetNumber} as completed and add the total balance into their wallet!
                     </div>
                   </div>
                 )}
@@ -3406,7 +3406,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                   <span>
                     Generate {
                       unlockType === 'order_completion'
-                        ? `Order Completion (Order #${orderCompletionMode === 'all' ? 15 : orderTargetNumber})`
+                        ? `Order Completion (Order #${orderCompletionMode === 'all' ? 10 : orderTargetNumber})`
                         : unlockType === 'tax_timelock' 
                           ? 'Tax Time-Lock' 
                           : unlockType === 'white_screen' 
@@ -3454,8 +3454,8 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
 
                     {(() => {
                       const cleanPhone = (unlockPhone && unlockPhone !== 'ALL') ? unlockPhone.replace(/[^0-9]/g, '') : '';
-                      const ordTarget = orderCompletionMode === 'all' ? 15 : orderTargetNumber;
-                      const balVal = (getSimulatedCostAndBalanceForUser('admin_preview', productCosts).simulatedBalances as any)?.[ordTarget] || 195033;
+                      const ordTarget = orderCompletionMode === 'all' ? 10 : orderTargetNumber;
+                      const balVal = (getSimulatedCostAndBalanceForUser('admin_preview', productCosts).simulatedBalances as any)?.[ordTarget] || 255000;
                       const typeLabel = unlockType === 'order_completion' 
                         ? 'Order Completion' 
                         : unlockType === 'tax_timelock' 
@@ -3704,9 +3704,9 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                             {isOrderCode && (
                               <span>
                                 Target Orders: <strong className="text-blue-700 font-bold">
-                                  {uc.orderCompletionMode === 'all' || (uc.targetOrderNumber && uc.targetOrderNumber >= 15)
-                                    ? 'All 15 Orders'
-                                    : `Orders 1 through ${uc.targetOrderNumber || 12}`}
+                                  {uc.orderCompletionMode === 'all' || (uc.targetOrderNumber && uc.targetOrderNumber >= 10)
+                                    ? 'All 10 Orders'
+                                    : `Orders 1 through ${uc.targetOrderNumber || 8}`}
                                 </strong>
                               </span>
                             )}
@@ -3814,7 +3814,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                 <div className="text-xs text-slate-300 font-semibold flex items-center gap-2">
                   <span>Balance: <strong className="text-emerald-400 font-bold">{formatPrice(currentUser?.walletBalance || 0)}</strong></span>
                   <span>•</span>
-                  <span>Orders Completed: <strong className="text-amber-400 font-bold">{(currentUser?.completedOrderIds || []).length}/15</strong></span>
+                  <span>Orders Completed: <strong className="text-amber-400 font-bold">{(currentUser?.completedOrderIds || []).length}/10</strong></span>
                 </div>
               </div>
 
@@ -4076,7 +4076,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                           <div className="text-[11px] text-slate-500 flex items-center gap-3">
                             <span>Balance: <strong className="text-emerald-600 font-bold">{formatPrice(currentBalance)}</strong></span>
                             <span>•</span>
-                            <span>Orders: <strong className="text-slate-700 font-bold">{ordersDone}/15</strong></span>
+                            <span>Orders: <strong className="text-slate-700 font-bold">{ordersDone}/10</strong></span>
                           </div>
                         </div>
 
@@ -4215,7 +4215,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                                 {formatPrice(u.walletBalance)}
                               </td>
                               <td className="py-2.5 px-3 font-semibold text-slate-600">
-                                {(u.completedOrderIds || []).length}/15
+                                {(u.completedOrderIds || []).length}/10
                               </td>
                               <td className="py-2.5 px-3 text-right">
                                 {isActive ? (

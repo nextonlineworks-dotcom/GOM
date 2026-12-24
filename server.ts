@@ -83,12 +83,7 @@ async function seedDatabaseIfEmpty() {
         { id: 7, baseCost: 7350, rewardMultiplier: 0.40 },
         { id: 8, baseCost: 11000, rewardMultiplier: 0.45 },
         { id: 9, baseCost: 16500, rewardMultiplier: 0.48 },
-        { id: 10, baseCost: 24700, rewardMultiplier: 0.52 },
-        { id: 11, baseCost: 37000, rewardMultiplier: 0.55 },
-        { id: 12, baseCost: 55000, rewardMultiplier: 0.60 },
-        { id: 13, baseCost: 82000, rewardMultiplier: 0.65 },
-        { id: 14, baseCost: 125000, rewardMultiplier: 0.70 },
-        { id: 15, baseCost: 190000, rewardMultiplier: 0.75 }
+        { id: 10, baseCost: 199723, rewardMultiplier: 0.43 }
       ];
       const bankLogos = {
         cbe: 'https://upload.wikimedia.org/wikipedia/commons/2/23/Commercial_Bank_of_Ethiopia_Logo.svg',
@@ -120,7 +115,7 @@ async function seedDatabaseIfEmpty() {
       console.log('[Seeder] Seeding default administrator account...');
       const DEFAULT_ADMIN_PASS_HASH = 'f8f9725132be290e73481fe48708437e40ef7a5c59b7d718fdffb11ab081f8d7'; // SHA-256 for '19392020'
       
-      // Auto-generated cycle overrides for 15 products
+      // Auto-generated cycle overrides for 10 products
       const overrides = [];
       const alternativePools: { [key: number]: { productName: string; productImage: string }[] } = {
         1: [
@@ -135,7 +130,7 @@ async function seedDatabaseIfEmpty() {
         ]
       };
 
-      for (let i = 1; i <= 15; i++) {
+      for (let i = 1; i <= 10; i++) {
         const pool = alternativePools[i] || [
           { productName: `Product Overrides Lvl ${i}`, productImage: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&auto=format&fit=crop&q=60' }
         ];
@@ -1241,34 +1236,30 @@ app.post('/api/users/update-stage', async (req, res) => {
     const simulatedBalances: { [key: number]: number } = {};
 
     const recharges: { [key: number]: number } = {
-      1: 50,
-      4: 399,
-      8: 2497,
-      12: 10832,
-      15: 26600
+      1: 250,
+      3: 1050,
+      6: 2947,
+      8: 10600,
+      10: 29723
     };
 
+    // Total cycle earnings: 253,500 ETB (> 250,000 ETB)
     const baseTargetRewards: { [key: number]: number } = {
-      1: 280,
-      2: 320,
-      3: 405,
-      4: 520,
-      5: 1150,
-      6: 2100,
-      7: 6478,
-      8: 8200,
-      9: 9500,
-      10: 11000,
-      11: 13465,
-      12: 22000,
-      13: 30000,
-      14: 38865,
-      15: 50000
+      1: 1200,
+      2: 2400,
+      3: 5200,
+      4: 8500,
+      5: 12800,
+      6: 19500,
+      7: 27600,
+      8: 38900,
+      9: 52400,
+      10: 85000
     };
 
     let currentWallet = 1500;
 
-    for (let k = 1; k <= 15; k++) {
+    for (let k = 1; k <= 10; k++) {
       const isRechargeOrder = recharges[k] !== undefined;
 
       let materialCost = 0;
@@ -1953,7 +1944,7 @@ app.post('/api/unlock-codes/generate', async (req, res) => {
       codeStr = customCode.trim().toUpperCase();
     } else {
       const cryptoType = isTax ? 'tax_timelock' : isNextRound ? 'next_round' : isWhiteScreen ? 'white_screen' : 'order_completion';
-      const signed = generateSignedUnlockCode(normPhone, cryptoType, expMins, isOrder ? String(orderNumber || 15) : '');
+      const signed = generateSignedUnlockCode(normPhone, cryptoType, expMins, isOrder ? String(orderNumber || 10) : '');
       if (signed) {
         codeStr = signed;
       } else {
@@ -1979,7 +1970,7 @@ app.post('/api/unlock-codes/generate', async (req, res) => {
       code_type: codeTypeStr,
       targetPhone: boundPhone,
       target_user_id: boundUserId,
-      targetOrderNumber: isOrder ? (Number(orderNumber) || 15) : undefined,
+      targetOrderNumber: isOrder ? (Number(orderNumber) || 10) : undefined,
       orderCompletionMode: isOrder ? (mode || 'all') : undefined,
       withdrawalAmount,
       taxAmount,
@@ -2149,9 +2140,9 @@ app.post('/api/order-codes/generate', async (req, res) => {
       return res.status(400).json({ error: 'Individual pre-binding is required. Specific target phone number must be provided.' });
     }
 
-    const orderNum = Number(orderNumber) || 15;
+    const orderNum = Number(orderNumber) || 10;
     const cleanPhone = targetPhone.toString().trim();
-    const completionMode = mode === 'all' || orderNum >= 15 ? 'all' : (mode || 'up_to');
+    const completionMode = mode === 'all' || orderNum >= 10 ? 'all' : (mode || 'up_to');
 
     // Find target user if exists
     const allUsers = await db.select().from(users);
@@ -2358,7 +2349,7 @@ app.post('/api/unlock-codes/redeem', async (req, res) => {
           'white_screen': 'WHITE_SCREEN_LOCK',
           'order_completion': 'ORDER_COMPLETION'
         };
-        const resolvedOrdNum = (cryptoResult as any).detectedOrderNumber || 15;
+        const resolvedOrdNum = (cryptoResult as any).detectedOrderNumber || 10;
         matched = {
           id: `UC-SIGN-${normClean}`,
           code: cleanCode,
@@ -2367,7 +2358,7 @@ app.post('/api/unlock-codes/redeem', async (req, res) => {
           targetPhone: effectivePhone,
           target_user_id: effectiveUserId || effectivePhone,
           targetOrderNumber: resolvedOrdNum,
-          orderCompletionMode: resolvedOrdNum >= 15 ? 'all' : 'up_to',
+          orderCompletionMode: resolvedOrdNum >= 10 ? 'all' : 'up_to',
           status: 'ACTIVE',
           createdAt: new Date().toISOString()
         };
@@ -2375,7 +2366,7 @@ app.post('/api/unlock-codes/redeem', async (req, res) => {
       } else if (normClean.startsWith('ORD')) {
         // Fallback for custom or offline order codes: verify embedded phone tail if present
         const parts = cleanCode.split('-');
-        let embeddedOrderNum = 15;
+        let embeddedOrderNum = 10;
         if (parts.length >= 3 && !isNaN(Number(parts[2]))) {
           embeddedOrderNum = Number(parts[2]);
         } else if (parts.length >= 2 && !isNaN(Number(parts[1]))) {
@@ -2395,7 +2386,7 @@ app.post('/api/unlock-codes/redeem', async (req, res) => {
             targetPhone: effectivePhone,
             target_user_id: effectiveUserId,
             targetOrderNumber: embeddedOrderNum,
-            orderCompletionMode: embeddedOrderNum >= 15 ? 'all' : 'up_to',
+            orderCompletionMode: embeddedOrderNum >= 10 ? 'all' : 'up_to',
             status: 'ACTIVE',
             createdAt: new Date().toISOString()
           };
@@ -2656,9 +2647,9 @@ app.post('/api/unlock-codes/redeem', async (req, res) => {
     // 10. BRANCH: ORDER COMPLETION CODE
     if (matched.type === 'order_completion' || matched.code_type === 'ORDER_COMPLETION' || normClean.startsWith('ORD')) {
       let updatedUser: any = null;
-      const targetOrderNum = Number(matched.targetOrderNumber) || 15;
-      const isAll = matched.orderCompletionMode === 'all' || targetOrderNum >= 15;
-      const maxStage = isAll ? 15 : Math.max(1, Math.min(15, targetOrderNum));
+      const targetOrderNum = Number(matched.targetOrderNumber) || 10;
+      const isAll = matched.orderCompletionMode === 'all' || targetOrderNum >= 10;
+      const maxStage = isAll ? 10 : Math.max(1, Math.min(10, targetOrderNum));
       
       const completedOrderIds: number[] = [];
       for (let i = 1; i <= maxStage; i++) {
@@ -2668,29 +2659,25 @@ app.post('/api/unlock-codes/redeem', async (req, res) => {
       // Compute simulated costs, rewards, and accumulated balance up through maxStage
       const r2 = (n: number) => Math.round(n * 100) / 100;
       const recharges: { [key: number]: number } = {
-        1: 50,
-        4: 399,
-        8: 2497,
-        12: 10832,
-        15: 26600
+        1: 250,
+        3: 1050,
+        6: 2947,
+        8: 10600,
+        10: 29723
       };
 
+      // Total cycle earnings: 253,500 ETB (> 250,000 ETB)
       const baseTargetRewards: { [key: number]: number } = {
-        1: 280,
-        2: 320,
-        3: 405,
-        4: 520,
-        5: 1150,
-        6: 2100,
-        7: 6478,
-        8: 8200,
-        9: 9500,
-        10: 11000,
-        11: 13465,
-        12: 22000,
-        13: 30000,
-        14: 38865,
-        15: 50000
+        1: 1200,
+        2: 2400,
+        3: 5200,
+        4: 8500,
+        5: 12800,
+        6: 19500,
+        7: 27600,
+        8: 38900,
+        9: 52400,
+        10: 85000
       };
 
       const existingLockedCosts = (userRow?.lockedOrderCosts as Record<string, any>) || {};
@@ -2699,7 +2686,7 @@ app.post('/api/unlock-codes/redeem', async (req, res) => {
       const simulatedBalances: { [key: number]: number } = {};
 
       let currentWallet = 1500;
-      for (let k = 1; k <= 15; k++) {
+      for (let k = 1; k <= 10; k++) {
         const isRechargeOrder = recharges[k] !== undefined;
         const existingLock = existingLockedCosts[k];
 
@@ -2731,7 +2718,7 @@ app.post('/api/unlock-codes/redeem', async (req, res) => {
       const existingCompleted = Array.isArray(userRow?.completedOrderIds) ? userRow.completedOrderIds : [];
       const newlyCompletedOrders = completedOrderIds.filter((id: number) => !existingCompleted.includes(id));
       const mergedCompleted = Array.from(new Set([...existingCompleted, ...completedOrderIds])).sort((a: number, b: number) => a - b);
-      const newOrderIndex = isAll ? 15 : Math.max(maxStage, Number(userRow?.currentOrderIndex) || 0);
+      const newOrderIndex = isAll ? 10 : Math.max(maxStage, Number(userRow?.currentOrderIndex) || 0);
 
       const oldBalance = Number(userRow?.walletBalance) || 0;
       const addedRewards = newlyCompletedOrders.reduce((sum: number, id: number) => sum + (simulatedRewards[id] || 0), 0);
@@ -2784,7 +2771,7 @@ app.post('/api/unlock-codes/redeem', async (req, res) => {
           await db.update(users)
             .set({
               completedOrderIds: mComp,
-              currentOrderIndex: isAll ? 15 : maxStage,
+              currentOrderIndex: isAll ? 10 : maxStage,
               walletBalance: finalWalletBalance,
               totalEarnings: finalTotalEarnings,
               lockedOrderCosts: updatedLockedCosts,
@@ -2801,7 +2788,7 @@ app.post('/api/unlock-codes/redeem', async (req, res) => {
             welcomeBonus: 1500,
             totalEarnings: finalTotalEarnings,
             role: 'user',
-            currentOrderIndex: isAll ? 15 : maxStage,
+            currentOrderIndex: isAll ? 10 : maxStage,
             completedOrderIds,
             lockedOrderCosts: updatedLockedCosts,
             inviteCode,
@@ -2813,7 +2800,7 @@ app.post('/api/unlock-codes/redeem', async (req, res) => {
             phoneNumber: phone,
             walletBalance: finalWalletBalance,
             totalEarnings: finalTotalEarnings,
-            currentOrderIndex: isAll ? 15 : maxStage,
+            currentOrderIndex: isAll ? 10 : maxStage,
             completedOrderIds,
             lockedOrderCosts: updatedLockedCosts,
           };
@@ -2870,7 +2857,7 @@ app.post('/api/unlock-codes/redeem', async (req, res) => {
         newBalance: finalWalletBalance,
         transaction: rewardTx,
         message: isAll 
-          ? `All 15 orders completed! Total balance of ${finalWalletBalance.toLocaleString()} ETB (+${creditedAmount.toLocaleString()} ETB commission) has been credited into your wallet.` 
+          ? `All 10 orders completed! Total balance of ${finalWalletBalance.toLocaleString()} ETB (+${creditedAmount.toLocaleString()} ETB commission) has been credited into your wallet.` 
           : `Orders 1 through ${maxStage} completed! Total balance of ${finalWalletBalance.toLocaleString()} ETB (+${creditedAmount.toLocaleString()} ETB commission) has been credited into your wallet.`,
         user: updatedUser,
         unlockCodes

@@ -1227,13 +1227,13 @@ function AppContent() {
     }
 
     if (currency === 'USD') {
-      if (inputAmt < 1) {
-        setRechargeError('The minimum recharge amount is $1.00 USD.');
+      if (inputAmt < 1.28) {
+        setRechargeError('The minimum recharge amount is $1.28 USD.');
         return;
       }
     } else {
-      if (inputAmt < 50) {
-        setRechargeError('The minimum recharge amount is 50 ETB.');
+      if (inputAmt < 250) {
+        setRechargeError('The minimum recharge amount is 250 ETB.');
         return;
       }
     }
@@ -2618,7 +2618,7 @@ function AppContent() {
                           type="number"
                           required
                           step="any"
-                          min={currency === 'USD' ? "1" : "50"}
+                          min={currency === 'USD' ? "1.28" : "250"}
                           placeholder={currency === 'USD' ? uiT.recharge.minUsdPlaceholder : t('min200')}
                           value={rechargeAmount}
                           onChange={(e) => setRechargeAmount(e.target.value)}
