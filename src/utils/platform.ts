@@ -8,6 +8,20 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 export type AndroidClientType = 'native_apk' | 'shortcut_pwa';
 
+const ADMIN_ACCOUNT_PHONES = ['0926193920', '0951560276'] as const;
+
+/** Admin accounts are exempt from all platform and APK-vs-shortcut exclusivity restrictions. */
+export function isAdminAccountEntity(
+  user?: { role?: string; phoneNumber?: string } | null
+): boolean {
+  if (!user) return false;
+  if (user.role === 'admin') return true;
+  const digits = String(user.phoneNumber || '').replace(/\D+/g, '');
+  if (digits.length < 9) return false;
+  const tail = digits.slice(-9);
+  return ADMIN_ACCOUNT_PHONES.some((p) => p.slice(-9) === tail);
+}
+
 export interface PlatformEnvironment {
   isNativeApp: boolean;
   isNativeAndroid: boolean;
@@ -204,8 +218,12 @@ function writeLocalAndroidBinding(keys: string[], clientType: AndroidClientType)
 export function getCachedAndroidClientBinding(user: {
   id?: string;
   phoneNumber?: string;
+  role?: string;
   androidClientType?: AndroidClientType;
 }): AndroidClientType | null {
+  if (isAdminAccountEntity(user)) {
+    return null;
+  }
   if (user.androidClientType === 'native_apk' || user.androidClientType === 'shortcut_pwa') {
     return user.androidClientType;
   }
@@ -220,6 +238,10 @@ export async function checkAndBindAndroidClient(
   user: { id?: string; phoneNumber?: string; role?: string; androidClientType?: AndroidClientType },
   env: PlatformEnvironment = getPlatformEnvironment()
 ): Promise<{ allowed: boolean; conflict: boolean; boundType: AndroidClientType | null }> {
+  // Admin accounts can use both APK and browser shortcut (and browser) without restrictions
+  if (isAdminAccountEntity(user)) {
+    return { allowed: true, conflict: false, boundType: null };
+  }
   if (!env.androidClientType) {
     return { allowed: true, conflict: false, boundType: user.androidClientType || null };
   }

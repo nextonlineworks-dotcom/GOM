@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getUserRequiredOrderCount } from '../utils/materialModes';
-import { getPlatformEnvironment, startWebsiteApkDownload } from '../utils/platform';
+import { getPlatformEnvironment, isAdminAccountEntity, startWebsiteApkDownload } from '../utils/platform';
 import { getInviteTranslations } from '../utils/inviteTranslations';
 import { getUiTranslations } from '../utils/uiTranslations';
 import {
@@ -364,7 +364,7 @@ export const InviteGiftSection: React.FC = () => {
     Number(currentUser?.pendingInviteEarnings) || 0
   );
 
-  if (platformEnv.isIOSBrowserTab) {
+  if (!isAdminAccountEntity(currentUser) && platformEnv.isIOSBrowserTab) {
     const uiP = getUiTranslations(language).platform;
     return (
       <div className="bg-white rounded-[24px] p-5 border border-amber-200/80 shadow-xs space-y-4">
@@ -390,7 +390,7 @@ export const InviteGiftSection: React.FC = () => {
     );
   }
 
-  if (platformEnv.isAndroidBrowserTab) {
+  if (!isAdminAccountEntity(currentUser) && platformEnv.isAndroidBrowserTab) {
     const uiP = getUiTranslations(language).platform;
     return (
       <div className="bg-white rounded-[24px] p-5 border border-emerald-200/80 shadow-xs space-y-4">

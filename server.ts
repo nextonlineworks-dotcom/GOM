@@ -1059,6 +1059,31 @@ app.post('/api/android-client-binding', async (req, res) => {
       return res.status(400).json({ success: false, error: 'userId or phoneNumber is required.' });
     }
 
+    // Admin accounts are exempt from APK-vs-shortcut exclusivity and may use both freely
+    const isAdminPhoneReq =
+      isSamePhone(String(phoneNumber || ''), '0926193920') ||
+      isSamePhone(String(phoneNumber || ''), '0951560276');
+    let isAdminUser = isAdminPhoneReq;
+    if (!isAdminUser) {
+      const allUsers = await db.select().from(users);
+      const matched = allUsers.find(
+        (u: any) =>
+          (userId && u.id === String(userId)) ||
+          (phoneNumber && isSamePhone(u.phoneNumber, String(phoneNumber)))
+      );
+      if (
+        matched &&
+        (matched.role === 'admin' ||
+          isSamePhone(matched.phoneNumber, '0926193920') ||
+          isSamePhone(matched.phoneNumber, '0951560276'))
+      ) {
+        isAdminUser = true;
+      }
+    }
+    if (isAdminUser) {
+      return res.json({ success: true, conflict: false, boundType: clientType, exempt: true });
+    }
+
     const row = await db.select().from(systemConfig).where(eq(systemConfig.key, 'android_client_bindings'));
     const bindings: Record<string, string> =
       row.length > 0 && row[0].bankLogos && typeof row[0].bankLogos === 'object'

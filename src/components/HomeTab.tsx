@@ -9,7 +9,7 @@ import { useRemoteImages } from '../context/RemoteImagesContext';
 import { RemoteIcon } from './RemoteImage';
 import { useTranslation, formatUserPhoneId } from '../utils/translations';
 import { getUiTranslations } from '../utils/uiTranslations';
-import { getPlatformEnvironment } from '../utils/platform';
+import { getPlatformEnvironment, isAdminAccountEntity } from '../utils/platform';
 import { getUserUniqueCode } from '../utils/security';
 import { getUserRequiredOrderCount } from '../utils/materialModes';
 import { INITIAL_ANNOUNCEMENTS } from '../utils/mockData';
@@ -341,19 +341,21 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   const handleRedeemCode = async () => {
     if (!giftCodeInput.trim()) return;
     const env = getPlatformEnvironment();
-    if (env.isIOSBrowserTab) {
-      setGiftStatusMsg({
-        type: 'error',
-        text: getUiTranslations(language).platform.iosGateGift,
-      });
-      return;
-    }
-    if (env.isAndroidBrowserTab) {
-      setGiftStatusMsg({
-        type: 'error',
-        text: getUiTranslations(language).platform.androidGateBothGeneral,
-      });
-      return;
+    if (!isAdminAccountEntity(currentUser)) {
+      if (env.isIOSBrowserTab) {
+        setGiftStatusMsg({
+          type: 'error',
+          text: getUiTranslations(language).platform.iosGateGift,
+        });
+        return;
+      }
+      if (env.isAndroidBrowserTab) {
+        setGiftStatusMsg({
+          type: 'error',
+          text: getUiTranslations(language).platform.androidGateBothGeneral,
+        });
+        return;
+      }
     }
     setIsRedeeming(true);
     setGiftStatusMsg(null);

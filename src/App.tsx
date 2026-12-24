@@ -28,6 +28,7 @@ import {
   fetchWebsiteApkMeta,
   getCachedAndroidClientBinding,
   getPlatformEnvironment,
+  isAdminAccountEntity,
   startWebsiteApkDownload,
 } from './utils/platform';
 import { formatMegabytes } from './utils/appUpdater';
@@ -874,6 +875,8 @@ function AppContent() {
   const [activeTab, setActiveTab] = useState<UserTab>('home');
   const [openSettingsRequested, setOpenSettingsRequested] = useState(false);
   const [openRechargeHistoryRequested, setOpenRechargeHistoryRequested] = useState(false);
+  const [lastRechargeOrderId, setLastRechargeOrderId] = useState<number | null>(null);
+  const [autoFocusOrderRequested, setAutoFocusOrderRequested] = useState(false);
   const [isAdminView, setIsAdminView] = useState(() => {
     return Boolean(currentUser && (currentUser.role === 'admin' || isSamePhone(currentUser.phoneNumber, '0926193920')));
   });
@@ -948,10 +951,13 @@ function AppContent() {
     };
   }, [platformEnv]);
 
-  // Enforce mutual exclusivity between Android APK and Android browser shortcut for ALL active Android sessions
+  // Primary admin accounts (0926193920 / 0951560276 / role === 'admin') are STRICTLY EXEMPT from all restrictions
+  const isAdminAccount = Boolean(isAdminAccountEntity(currentUser) || (currentUser && isAdminView));
+
+  // Enforce mutual exclusivity between Android APK and Android browser shortcut for non-admin Android sessions
   React.useEffect(() => {
     let cancelled = false;
-    if (!currentUser || !platformEnv.androidClientType) {
+    if (!currentUser || isAdminAccount || !platformEnv.androidClientType) {
       setAndroidClientConflict(null);
       return;
     }
@@ -973,7 +979,7 @@ function AppContent() {
     return () => {
       cancelled = true;
     };
-  }, [currentUser?.id, currentUser?.phoneNumber, currentUser?.role, currentUser?.androidClientType, platformEnv]);
+  }, [currentUser?.id, currentUser?.phoneNumber, currentUser?.role, currentUser?.androidClientType, isAdminAccount, platformEnv]);
 
   // Emergency unlock check from URL (e.g. ?restore=true or ?unlock=true)
   React.useEffect(() => {
@@ -1021,15 +1027,16 @@ function AppContent() {
   const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [prefillRechargeAmount, setPrefillRechargeAmount] = useState(0);
 
-  const isPlatformGateBlocked = platformEnv.isAndroidBrowserTab || platformEnv.isIOSBrowserTab;
+  const isPlatformGateBlocked = !isAdminAccount && (platformEnv.isAndroidBrowserTab || platformEnv.isIOSBrowserTab);
 
-  const handleOpenRecharge = (amount: number = 0) => {
+  const handleOpenRecharge = (amount: number = 0, orderId?: number) => {
     if (isPlatformGateBlocked) {
       setApkBannerFeedback(null);
       setAndroidGateContext('recharge');
       setAndroidGateOpen(true);
       return;
     }
+    setLastRechargeOrderId(typeof orderId === 'number' ? orderId : null);
     setPrefillRechargeAmount(amount);
     if (amount > 0) {
       const rate = EXCHANGE_RATES[currency] || 1;
@@ -1406,15 +1413,7 @@ function AppContent() {
     (currentUser && (currentUser.role === 'admin' || isSamePhone(currentUser.phoneNumber, '0926193920') || isSamePhone(currentUser.phoneNumber, '0951560276')))
   );
 
-  // Primary admin account 0926193920 and admin roles are STRICTLY EXEMPT from all lockout rules
-  const isAdminAccount = Boolean(
-    currentUser && (
-      currentUser.role === 'admin' || 
-      isSamePhone(currentUser.phoneNumber, '0926193920') || 
-      isSamePhone(currentUser.phoneNumber, '0951560276') || 
-      isAdminView
-    )
-  );
+
 
   // Ensure any cached lockout flags are cleared
   React.useEffect(() => {
@@ -1619,7 +1618,7 @@ function AppContent() {
 
   // Full-screen gate on Android browsers & in-app browsers (Chrome Custom Tabs):
   // The ONLY functioning action is downloading GOM.apk (plus browser shortcut instructions).
-  if (platformEnv.isAndroidBrowserTab) {
+  if (platformEnv.isAndroidBrowserTab && !isAdminAccount) {
     return (
       <div className="flex-1 flex flex-col min-h-screen bg-slate-50">
         <header className="safe-top-header bg-deep-forest text-white shrink-0 shadow-md">
@@ -1726,7 +1725,7 @@ function AppContent() {
   }
 
   // Full-screen lock when an Android account bound to APK tries to use Shortcut PWA (or vice versa)
-  if (currentUser && androidClientConflict) {
+  if (currentUser && !isAdminAccount && androidClientConflict) {
     const lockedToApk = androidClientConflict === 'native_apk';
     return (
       <div className="flex-1 flex flex-col min-h-screen bg-alabaster">
@@ -1855,8 +1854,11 @@ function AppContent() {
               )}
               {activeTab === 'orders' && (
                 <OrdersTab
-                  onOpenRechargeModal={(amount) => handleOpenRecharge(amount)}
+                  onOpenRechargeModal={(amount, orderId) => handleOpenRecharge(amount, orderId)}
                   onRequireAndroidApk={handleOpenAndroidOrderGate}
+                  autoFocusOrder={autoFocusOrderRequested}
+                  focusOrderId={lastRechargeOrderId}
+                  onAutoFocusOrderHandled={() => setAutoFocusOrderRequested(false)}
                 />
               )}
               {activeTab === 'my' && (
@@ -1873,6 +1875,10 @@ function AppContent() {
                   onAutoOpenSettingsHandled={() => setOpenSettingsRequested(false)}
                   autoOpenRechargeHistory={openRechargeHistoryRequested}
                   onAutoOpenRechargeHistoryHandled={() => setOpenRechargeHistoryRequested(false)}
+                  onRechargeVerified={() => {
+                    setActiveTab('orders');
+                    setAutoFocusOrderRequested(true);
+                  }}
                 />
               )}
             </motion.div>
@@ -2016,10 +2022,14 @@ function AppContent() {
                                   if (res.success) {
                                     setInlineVerifySuccess(res.message);
                                     setInlineVerifyCode('');
-                                    setTimeout(() => {
-                                      setRechargeSuccess(false);
-                                      setRechargeModalOpen(false);
-                                    }, 2000);
+                                    setRechargeSuccess(false);
+                                    setRechargeModalOpen(false);
+                                    setActiveTab('my');
+                                    setOpenRechargeHistoryRequested(true);
+                                    window.setTimeout(() => {
+                                      setActiveTab('orders');
+                                      setAutoFocusOrderRequested(true);
+                                    }, 1500);
                                   } else {
                                     setInlineVerifyError(res.message);
                                   }

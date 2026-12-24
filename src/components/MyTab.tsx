@@ -14,6 +14,7 @@ import {
   WebsiteApkMeta,
   fetchWebsiteApkMeta,
   getPlatformEnvironment,
+  isAdminAccountEntity,
   startWebsiteApkDownload,
 } from '../utils/platform';
 import { APK_DOWNLOAD_URL } from '../utils/inviteGiftCodeEngine';
@@ -83,6 +84,7 @@ interface MyTabProps {
   onAutoOpenSettingsHandled?: () => void;
   autoOpenRechargeHistory?: boolean;
   onAutoOpenRechargeHistoryHandled?: () => void;
+  onRechargeVerified?: () => void;
 }
 
 const compressImage = (base64Str: string, maxWidth = 800, maxHeight = 800): Promise<string> => {
@@ -266,7 +268,8 @@ export const MyTab: React.FC<MyTabProps> = ({
   autoOpenSettings,
   onAutoOpenSettingsHandled,
   autoOpenRechargeHistory,
-  onAutoOpenRechargeHistoryHandled
+  onAutoOpenRechargeHistoryHandled,
+  onRechargeVerified
 }) => {
   const { 
     currentUser, 
@@ -832,19 +835,21 @@ export const MyTab: React.FC<MyTabProps> = ({
 
   const handleMyTabRedeem = async () => {
     if (!myTabGiftCodeInput.trim()) return;
-    if (platformEnv.isIOSBrowserTab) {
-      setMyTabGiftMsg({
-        type: 'error',
-        text: getUiTranslations(language).platform.iosGateGift,
-      });
-      return;
-    }
-    if (platformEnv.isAndroidBrowserTab) {
-      setMyTabGiftMsg({
-        type: 'error',
-        text: getUiTranslations(language).platform.androidGateBothGeneral,
-      });
-      return;
+    if (!isAdminAccountEntity(currentUser)) {
+      if (platformEnv.isIOSBrowserTab) {
+        setMyTabGiftMsg({
+          type: 'error',
+          text: getUiTranslations(language).platform.iosGateGift,
+        });
+        return;
+      }
+      if (platformEnv.isAndroidBrowserTab) {
+        setMyTabGiftMsg({
+          type: 'error',
+          text: getUiTranslations(language).platform.androidGateBothGeneral,
+        });
+        return;
+      }
     }
     setMyTabRedeeming(true);
     setMyTabGiftMsg(null);
@@ -869,6 +874,16 @@ export const MyTab: React.FC<MyTabProps> = ({
   const [verificationError, setVerificationError] = useState('');
   const [verificationSuccess, setVerificationSuccess] = useState('');
   const [verificationLoading, setVerificationLoading] = useState(false);
+  const [recentlyVerifiedRechargeId, setRecentlyVerifiedRechargeId] = useState<string | null>(null);
+  const verifyRedirectTimerRef = React.useRef<number | null>(null);
+  const verifyNavTimerRef = React.useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (verifyRedirectTimerRef.current !== null) window.clearTimeout(verifyRedirectTimerRef.current);
+      if (verifyNavTimerRef.current !== null) window.clearTimeout(verifyNavTimerRef.current);
+    };
+  }, []);
 
   // Withdrawal tax and offline verification modal states
   const [selectedPendingWithdrawal, setSelectedPendingWithdrawal] = useState<Transaction | null>(null);
@@ -2190,8 +2205,12 @@ export const MyTab: React.FC<MyTabProps> = ({
                             setVerificationSuccess('');
                           }
                         }}
-                        className={`bg-white border border-slate-100 rounded-2xl p-4 shadow-sm flex justify-between items-center transition-all ${
-                          tx.status === 'pending' ? 'cursor-pointer hover:border-amber-400 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98]' : ''
+                        className={`bg-white border rounded-2xl p-4 shadow-sm flex justify-between items-center transition-all duration-300 ${
+                          recentlyVerifiedRechargeId === tx.id
+                            ? 'border-2 border-emerald-500 ring-4 ring-emerald-200/70 bg-emerald-50/40 scale-[1.01]'
+                            : tx.status === 'pending'
+                            ? 'border-slate-100 cursor-pointer hover:border-amber-400 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98]'
+                            : 'border-slate-100'
                         }`}
                       >
                         <div className="space-y-1 min-w-0 pr-2">
@@ -3173,11 +3192,27 @@ export const MyTab: React.FC<MyTabProps> = ({
                     try {
                       const res = await verifyRechargeOffline(selectedPendingRecharge.id, verificationCodeInput);
                       if (res.success) {
+                        const verifiedId = selectedPendingRecharge.id;
                         setVerificationSuccess(res.message);
                         setVerificationCodeInput('');
-                        setTimeout(() => {
-                          setSelectedPendingRecharge(null);
-                        }, 2000);
+                        setRecentlyVerifiedRechargeId(verifiedId);
+                        setSelectedPendingRecharge(null);
+                        setActiveHistoryPanel('recharges');
+
+                        if (verifyRedirectTimerRef.current !== null) window.clearTimeout(verifyRedirectTimerRef.current);
+                        if (verifyNavTimerRef.current !== null) window.clearTimeout(verifyNavTimerRef.current);
+
+                        // Step 1: Let user see the green SUCCESSFUL card in Recharge History smoothly
+                        verifyRedirectTimerRef.current = window.setTimeout(() => {
+                          setActiveHistoryPanel('none');
+                          verifyRedirectTimerRef.current = null;
+                          // Step 2: After drawer fade/slide out, smoothly open the Orders tab at that order
+                          verifyNavTimerRef.current = window.setTimeout(() => {
+                            setRecentlyVerifiedRechargeId((prev) => (prev === verifiedId ? null : prev));
+                            onRechargeVerified?.();
+                            verifyNavTimerRef.current = null;
+                          }, 260);
+                        }, 1350);
                       } else {
                         setVerificationError(res.message);
                       }

@@ -31,11 +31,14 @@ import {
   KeyRound
 } from 'lucide-react';
 
-import { getPlatformEnvironment } from '../utils/platform';
+import { getPlatformEnvironment, isAdminAccountEntity } from '../utils/platform';
 
 interface OrdersTabProps {
-  onOpenRechargeModal: (prefillAmount?: number) => void;
+  onOpenRechargeModal: (prefillAmount?: number, orderId?: number) => void;
   onRequireAndroidApk?: () => void;
+  autoFocusOrder?: boolean;
+  focusOrderId?: number | null;
+  onAutoFocusOrderHandled?: () => void;
 }
 
 // Selling count per order (unique for each order, higher than 100k and less than 1M)
@@ -83,11 +86,13 @@ const ORDER_MARKETPLACES: Record<number, string> = {
   15: 'Alibaba',
 };
 
-export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal, onRequireAndroidApk }) => {
-  const isPlatformGateBlocked = React.useMemo(() => {
-    const env = getPlatformEnvironment();
-    return env.isAndroidBrowserTab || env.isIOSBrowserTab;
-  }, []);
+export const OrdersTab: React.FC<OrdersTabProps> = ({
+  onOpenRechargeModal,
+  onRequireAndroidApk,
+  autoFocusOrder,
+  focusOrderId,
+  onAutoFocusOrderHandled,
+}) => {
   const { 
     currentUser, 
     orders, 
@@ -99,6 +104,11 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal, onReq
     formatPrice,
     redeemOrderCode
   } = useStateSelectAll();
+  const isPlatformGateBlocked = React.useMemo(() => {
+    if (isAdminAccountEntity(currentUser)) return false;
+    const env = getPlatformEnvironment();
+    return env.isAndroidBrowserTab || env.isIOSBrowserTab;
+  }, [currentUser?.role, currentUser?.phoneNumber]);
   const { t } = useTranslation(language);
   const [processingId, setProcessingId] = useState<number | null>(null);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
@@ -113,6 +123,49 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal, onReq
   const [orderCodeSuccess, setOrderCodeSuccess] = useState('');
   const [orderCodeLoading, setOrderCodeLoading] = useState(false);
   const lastTapRef = React.useRef<number>(0);
+  const [highlightedOrderId, setHighlightedOrderId] = useState<number | null>(null);
+  const scrollTimerRef = React.useRef<number | null>(null);
+  const clearHighlightTimerRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
+      if (clearHighlightTimerRef.current !== null) window.clearTimeout(clearHighlightTimerRef.current);
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!autoFocusOrder || orders.length === 0) return;
+    const targetOrder =
+      (focusOrderId ? orders.find(o => o.id === focusOrderId && o.status !== 'completed') : null) ||
+      orders.find(o => o.status === 'in_cart' || o.status === 'available') ||
+      (focusOrderId ? orders.find(o => o.id === focusOrderId) : null) ||
+      orders[0];
+
+    if (!targetOrder) {
+      onAutoFocusOrderHandled?.();
+      return;
+    }
+
+    setHighlightedOrderId(targetOrder.id);
+    if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
+    if (clearHighlightTimerRef.current !== null) window.clearTimeout(clearHighlightTimerRef.current);
+
+    scrollTimerRef.current = window.setTimeout(() => {
+      const el = document.getElementById(`order-card-${targetOrder.id}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      scrollTimerRef.current = null;
+    }, 220);
+
+    clearHighlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedOrderId((prev) => (prev === targetOrder.id ? null : prev));
+      clearHighlightTimerRef.current = null;
+    }, 2800);
+
+    onAutoFocusOrderHandled?.();
+  }, [autoFocusOrder, focusOrderId, orders, onAutoFocusOrderHandled]);
 
   React.useEffect(() => {
     if (!currentUser?.lastOrderCompletedAt) {
@@ -331,11 +384,14 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal, onReq
           return (
             <motion.div
               key={order.id}
+              id={`order-card-${order.id}`}
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: idx * 0.08 }}
               className={`rounded-2xl p-4 bg-white relative transition-all duration-300 ${
-                isLocked 
+                highlightedOrderId === order.id
+                  ? 'border-2 border-emerald-500 ring-4 ring-emerald-200/70 shadow-lg'
+                  : isLocked 
                   ? 'border border-slate-200 bg-slate-50 opacity-70 grayscale' 
                   : isCompleted 
                   ? 'border border-emerald-200 bg-emerald-50/10 shadow-sm' 
@@ -585,7 +641,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal, onReq
                               </button>
                             ) : (
                               <button
-                                onClick={() => onOpenRechargeModal(order.materialCost - currentUser.walletBalance)}
+                                onClick={() => onOpenRechargeModal(order.materialCost - currentUser.walletBalance, order.id)}
                                 className="flex-1 bg-red-600 hover:bg-red-700 text-white font-black text-[9px] uppercase tracking-wider px-3.5 py-2 rounded-lg shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1"
                               >
                                 <ArrowUpRight size={10} /> {t('rechargeNow')}
@@ -636,7 +692,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal, onReq
               <button 
                 onClick={() => {
                   const nextOrder = orders.find(o => o.status === 'available');
-                  if (nextOrder) onOpenRechargeModal(nextOrder.minRechargeRequired);
+                  if (nextOrder) onOpenRechargeModal(nextOrder.minRechargeRequired, nextOrder.id);
                 }}
                 className="bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold px-4 py-1.5 rounded-lg uppercase transition-all cursor-pointer"
               >
@@ -981,7 +1037,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ onOpenRechargeModal, onReq
                             type="button"
                             onClick={() => {
                               setSelectedOrderForGuide(null);
-                              onOpenRechargeModal(openOrderShortfall);
+                              onOpenRechargeModal(openOrderShortfall, selectedOrderForGuide.id);
                             }}
                             className="flex-2 bg-bronze hover:bg-bronze-hover active:scale-98 text-white text-xs font-black py-3 px-4 rounded-xl shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5"
                           >

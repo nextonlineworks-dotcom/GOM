@@ -50,7 +50,7 @@ import {
 } from '../utils/inviteStorage';
 import { INVITE_BONUS_AMOUNT } from '../utils/inviteGiftCodeEngine';
 import { sendUniqueAppNotification } from '../utils/notifications';
-import { checkAndBindAndroidClient, getPlatformEnvironment } from '../utils/platform';
+import { checkAndBindAndroidClient, getPlatformEnvironment, isAdminAccountEntity } from '../utils/platform';
 
 // Override global localStorage inside this file scope to use secureStorage transparently
 const localStorage = secureStorage;
@@ -2288,7 +2288,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
 
       const regEnv = getPlatformEnvironment();
-      if (regEnv.androidClientType) {
+      if (regEnv.androidClientType && !isAdminAccountEntity(newUser)) {
         await checkAndBindAndroidClient(newUser, regEnv);
       }
 
@@ -2893,9 +2893,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
 
-    // Mutually exclusive Android client check: APK users cannot use Shortcut PWA, and Shortcut PWA users cannot use APK
+    // Mutually exclusive Android client check for non-admin accounts (admin can use both APK & Shortcut)
     const loginPlatformEnv = getPlatformEnvironment();
-    if (loginPlatformEnv.androidClientType) {
+    if (loginPlatformEnv.androidClientType && !isAdminAccountEntity(matchedUser)) {
       const bindResult = await checkAndBindAndroidClient(matchedUser, loginPlatformEnv);
       if (!bindResult.allowed && bindResult.conflict) {
         const msg =
