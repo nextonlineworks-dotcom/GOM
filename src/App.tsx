@@ -877,6 +877,8 @@ function AppContent() {
   const [openRechargeHistoryRequested, setOpenRechargeHistoryRequested] = useState(false);
   const [lastRechargeOrderId, setLastRechargeOrderId] = useState<number | null>(null);
   const [autoFocusOrderRequested, setAutoFocusOrderRequested] = useState(false);
+  const [openBankAccountRequested, setOpenBankAccountRequested] = useState(false);
+  const [openWithdrawalLogsRequested, setOpenWithdrawalLogsRequested] = useState(false);
   const [isAdminView, setIsAdminView] = useState(() => {
     return Boolean(currentUser && (currentUser.role === 'admin' || isSamePhone(currentUser.phoneNumber, '0926193920')));
   });
@@ -1106,26 +1108,29 @@ function AppContent() {
     }
   }, [rechargeModalOpen, rechargeAccounts, isEth]);
 
-  // Reset withdrawal success state and set default bank on modal open
+  // Reset withdrawal success state and set default bank ONLY when modal newly opens
+  const prevWithdrawModalOpenRef = React.useRef(false);
   React.useEffect(() => {
-    if (withdrawModalOpen) {
-      setWithdrawError('');
-      setWithdrawSuccess(false);
-      setLastWithdrawInfo(null);
-      setShowWithdrawBankDropdown(false);
-      if (currentUser?.withdrawalBank && currentUser?.withdrawalAccNo) {
-        setWithdrawBank(currentUser.withdrawalBank);
-        setWithdrawAccNo(currentUser.withdrawalAccNo);
-        setWithdrawAccName(currentUser.withdrawalAccName || '');
+    const justOpened = withdrawModalOpen && !prevWithdrawModalOpenRef.current;
+    prevWithdrawModalOpenRef.current = withdrawModalOpen;
+    if (!justOpened) return;
+
+    setWithdrawError('');
+    setWithdrawSuccess(false);
+    setLastWithdrawInfo(null);
+    setShowWithdrawBankDropdown(false);
+    if (currentUser?.withdrawalBank && currentUser?.withdrawalAccNo) {
+      setWithdrawBank(currentUser.withdrawalBank);
+      setWithdrawAccNo(currentUser.withdrawalAccNo);
+      setWithdrawAccName(currentUser.withdrawalAccName || '');
+    } else {
+      if (isEth) {
+        setWithdrawBank('Commercial Bank of Ethiopia (CBE)');
       } else {
-        if (isEth) {
-          setWithdrawBank('Commercial Bank of Ethiopia (CBE)');
-        } else {
-          setWithdrawBank('Mastercard');
-        }
-        setWithdrawAccNo('');
-        setWithdrawAccName('');
+        setWithdrawBank('Mastercard');
       }
+      setWithdrawAccNo('');
+      setWithdrawAccName('');
     }
   }, [withdrawModalOpen, isEth, currentUser]);
 
@@ -1148,14 +1153,16 @@ function AppContent() {
   const [withdrawSuccess, setWithdrawSuccess] = useState(false);
   const [lastWithdrawInfo, setLastWithdrawInfo] = useState<{ amount: number; bank: string; accNo: string } | null>(null);
 
-  // Auto-close withdrawal modal after 5 seconds when success is triggered, as requested
+  // Smoothly close withdrawal modal after brief success confirmation and open Withdrawal Logs
   React.useEffect(() => {
     if (withdrawSuccess) {
       const timer = setTimeout(() => {
         setWithdrawModalOpen(false);
         setWithdrawSuccess(false);
         setLastWithdrawInfo(null);
-      }, 5000);
+        setActiveTab('my');
+        setOpenWithdrawalLogsRequested(true);
+      }, 3000);
       return () => clearTimeout(timer);
     }
   }, [withdrawSuccess]);
@@ -1859,6 +1866,10 @@ function AppContent() {
                   autoFocusOrder={autoFocusOrderRequested}
                   focusOrderId={lastRechargeOrderId}
                   onAutoFocusOrderHandled={() => setAutoFocusOrderRequested(false)}
+                  onAllOrdersCompleted={() => {
+                    setActiveTab('my');
+                    setOpenBankAccountRequested(true);
+                  }}
                 />
               )}
               {activeTab === 'my' && (
@@ -1879,6 +1890,13 @@ function AppContent() {
                     setActiveTab('orders');
                     setAutoFocusOrderRequested(true);
                   }}
+                  autoOpenBankAccount={openBankAccountRequested}
+                  onAutoOpenBankAccountHandled={() => setOpenBankAccountRequested(false)}
+                  onBankAccountRegistered={() => {
+                    handleOpenWithdraw();
+                  }}
+                  autoOpenWithdrawalLogs={openWithdrawalLogsRequested}
+                  onAutoOpenWithdrawalLogsHandled={() => setOpenWithdrawalLogsRequested(false)}
                 />
               )}
             </motion.div>
@@ -2863,7 +2881,16 @@ function AppContent() {
               className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 border border-slate-100 shadow-2xl relative"
             >
               <button
-                onClick={() => setWithdrawModalOpen(false)}
+                onClick={() => {
+                  const wasSuccess = withdrawSuccess;
+                  setWithdrawSuccess(false);
+                  setWithdrawModalOpen(false);
+                  setLastWithdrawInfo(null);
+                  if (wasSuccess) {
+                    setActiveTab('my');
+                    setOpenWithdrawalLogsRequested(true);
+                  }
+                }}
                 className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1 bg-slate-100 rounded-full cursor-pointer"
               >
                 <X size={16} />
@@ -2917,11 +2944,27 @@ function AppContent() {
                     </div>
                   )}
 
+                  <div className="space-y-1.5 pt-1">
+                    <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                      <motion.div
+                        initial={{ width: '0%' }}
+                        animate={{ width: '100%' }}
+                        transition={{ duration: 3, ease: 'linear' }}
+                        className="h-full bg-gradient-to-r from-emerald-500 to-amber-400 rounded-full"
+                      />
+                    </div>
+                    <span className="block text-[9.5px] font-bold text-slate-400">
+                      {language === 'am' ? 'ወደ ማውጣት ታሪክ በመውሰድ ላይ...' : 'Opening Withdrawal Logs...'}
+                    </span>
+                  </div>
+
                   <button
                     onClick={() => {
                       setWithdrawSuccess(false);
                       setWithdrawModalOpen(false);
                       setLastWithdrawInfo(null);
+                      setActiveTab('my');
+                      setOpenWithdrawalLogsRequested(true);
                     }}
                     className="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 px-4 rounded-xl text-xs transition-all shadow cursor-pointer mt-2"
                   >

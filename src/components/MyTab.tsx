@@ -85,6 +85,11 @@ interface MyTabProps {
   autoOpenRechargeHistory?: boolean;
   onAutoOpenRechargeHistoryHandled?: () => void;
   onRechargeVerified?: () => void;
+  autoOpenBankAccount?: boolean;
+  onAutoOpenBankAccountHandled?: () => void;
+  onBankAccountRegistered?: () => void;
+  autoOpenWithdrawalLogs?: boolean;
+  onAutoOpenWithdrawalLogsHandled?: () => void;
 }
 
 const compressImage = (base64Str: string, maxWidth = 800, maxHeight = 800): Promise<string> => {
@@ -269,7 +274,12 @@ export const MyTab: React.FC<MyTabProps> = ({
   onAutoOpenSettingsHandled,
   autoOpenRechargeHistory,
   onAutoOpenRechargeHistoryHandled,
-  onRechargeVerified
+  onRechargeVerified,
+  autoOpenBankAccount,
+  onAutoOpenBankAccountHandled,
+  onBankAccountRegistered,
+  autoOpenWithdrawalLogs,
+  onAutoOpenWithdrawalLogsHandled
 }) => {
   const { 
     currentUser, 
@@ -875,13 +885,20 @@ export const MyTab: React.FC<MyTabProps> = ({
   const [verificationSuccess, setVerificationSuccess] = useState('');
   const [verificationLoading, setVerificationLoading] = useState(false);
   const [recentlyVerifiedRechargeId, setRecentlyVerifiedRechargeId] = useState<string | null>(null);
+  const [highlightNewestWithdrawal, setHighlightNewestWithdrawal] = useState(false);
   const verifyRedirectTimerRef = React.useRef<number | null>(null);
   const verifyNavTimerRef = React.useRef<number | null>(null);
+  const bankSaveTimerRef = React.useRef<number | null>(null);
+  const bankNavTimerRef = React.useRef<number | null>(null);
+  const withdrawHighlightTimerRef = React.useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (verifyRedirectTimerRef.current !== null) window.clearTimeout(verifyRedirectTimerRef.current);
       if (verifyNavTimerRef.current !== null) window.clearTimeout(verifyNavTimerRef.current);
+      if (bankSaveTimerRef.current !== null) window.clearTimeout(bankSaveTimerRef.current);
+      if (bankNavTimerRef.current !== null) window.clearTimeout(bankNavTimerRef.current);
+      if (withdrawHighlightTimerRef.current !== null) window.clearTimeout(withdrawHighlightTimerRef.current);
     };
   }, []);
 
@@ -1045,10 +1062,18 @@ export const MyTab: React.FC<MyTabProps> = ({
             ? (localT[language].withdrawalAccountUpdated || 'Withdrawal account updated successfully!')
             : (localT[language].withdrawalAccountRegistered || res.message)
         );
-        setTimeout(() => {
+        if (bankSaveTimerRef.current !== null) window.clearTimeout(bankSaveTimerRef.current);
+        if (bankNavTimerRef.current !== null) window.clearTimeout(bankNavTimerRef.current);
+        bankSaveTimerRef.current = window.setTimeout(() => {
           setShowWithdrawalAccountModal(false);
           setWithdrawalAccSuccess('');
-        }, 1500);
+          bankSaveTimerRef.current = null;
+          // Smoothly open Withdraw modal right after Bank Registration closes
+          bankNavTimerRef.current = window.setTimeout(() => {
+            onBankAccountRegistered?.();
+            bankNavTimerRef.current = null;
+          }, 260);
+        }, 1150);
       } else {
         setWithdrawalAccError(res.message);
       }
@@ -1079,7 +1104,13 @@ export const MyTab: React.FC<MyTabProps> = ({
     }
     return Array.from(seen.values());
   }, [userTransactions]);
-  const userWithdrawals = userTransactions.filter(t => t.type === 'withdraw');
+  const userWithdrawals = useMemo(
+    () =>
+      userTransactions
+        .filter(t => t.type === 'withdraw')
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    [userTransactions]
+  );
   const userOrderRewards = userTransactions.filter(t => t.type === 'reward');
   const userBonuses = userTransactions.filter(t => 
     t.type === 'welcome_bonus' || 
@@ -1178,6 +1209,26 @@ export const MyTab: React.FC<MyTabProps> = ({
       onAutoOpenRechargeHistoryHandled?.();
     }
   }, [autoOpenRechargeHistory, currentUser, onAutoOpenRechargeHistoryHandled]);
+
+  useEffect(() => {
+    if (autoOpenBankAccount && currentUser) {
+      openWithdrawalAccountModal();
+      onAutoOpenBankAccountHandled?.();
+    }
+  }, [autoOpenBankAccount, currentUser, onAutoOpenBankAccountHandled]);
+
+  useEffect(() => {
+    if (autoOpenWithdrawalLogs && currentUser) {
+      setActiveHistoryPanel('withdrawals');
+      setHighlightNewestWithdrawal(true);
+      if (withdrawHighlightTimerRef.current !== null) window.clearTimeout(withdrawHighlightTimerRef.current);
+      withdrawHighlightTimerRef.current = window.setTimeout(() => {
+        setHighlightNewestWithdrawal(false);
+        withdrawHighlightTimerRef.current = null;
+      }, 2400);
+      onAutoOpenWithdrawalLogsHandled?.();
+    }
+  }, [autoOpenWithdrawalLogs, currentUser, onAutoOpenWithdrawalLogsHandled]);
 
   const handleTogglePasskey = async () => {
     if (passkeyBusy) return;
@@ -2258,10 +2309,12 @@ export const MyTab: React.FC<MyTabProps> = ({
                   userWithdrawals.length === 0 ? (
                     <div className="text-center py-12 text-xs text-slate-400 font-bold">{t('noWithdrawalsFound')}</div>
                   ) : (
-                    userWithdrawals.map(tx => {
+                    userWithdrawals.map((tx, wIdx) => {
+                      const isFreshHighlighted = highlightNewestWithdrawal && wIdx === 0;
                       return (
                         <div 
                           key={tx.id} 
+                          ref={isFreshHighlighted ? (el) => { if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } : undefined}
                           onClick={() => {
                             setSelectedPendingWithdrawal(tx);
                             setWithdrawalTaxRefInput(tx.taxRef || '');
@@ -2270,7 +2323,11 @@ export const MyTab: React.FC<MyTabProps> = ({
                             setWithdrawalTaxError('');
                             setWithdrawalTaxSuccess('');
                           }}
-                          className="bg-white border border-slate-200/80 hover:border-amber-300 p-4 rounded-2xl shadow-xs hover:shadow-md cursor-pointer transition-all active:scale-[0.99] flex justify-between items-center"
+                          className={`bg-white border p-4 rounded-2xl shadow-xs hover:shadow-md cursor-pointer transition-all duration-300 active:scale-[0.99] flex justify-between items-center ${
+                            isFreshHighlighted
+                              ? 'border-2 border-amber-400 ring-4 ring-amber-200/70 bg-amber-50/40 scale-[1.01]'
+                              : 'border-slate-200/80 hover:border-amber-300'
+                          }`}
                         >
                           <div className="space-y-1 min-w-0 pr-2">
                             <div className="flex items-center gap-2">

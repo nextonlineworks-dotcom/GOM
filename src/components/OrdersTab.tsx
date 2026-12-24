@@ -28,7 +28,8 @@ import {
   ShieldCheck,
   TrendingUp,
   Wallet,
-  KeyRound
+  KeyRound,
+  Trophy
 } from 'lucide-react';
 
 import { getPlatformEnvironment, isAdminAccountEntity } from '../utils/platform';
@@ -39,6 +40,7 @@ interface OrdersTabProps {
   autoFocusOrder?: boolean;
   focusOrderId?: number | null;
   onAutoFocusOrderHandled?: () => void;
+  onAllOrdersCompleted?: () => void;
 }
 
 // Selling count per order (unique for each order, higher than 100k and less than 1M)
@@ -92,6 +94,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
   autoFocusOrder,
   focusOrderId,
   onAutoFocusOrderHandled,
+  onAllOrdersCompleted,
 }) => {
   const { 
     currentUser, 
@@ -124,15 +127,30 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
   const [orderCodeLoading, setOrderCodeLoading] = useState(false);
   const lastTapRef = React.useRef<number>(0);
   const [highlightedOrderId, setHighlightedOrderId] = useState<number | null>(null);
+  const [showAllCompletedModal, setShowAllCompletedModal] = useState(false);
+  const [completedFinalBalance, setCompletedFinalBalance] = useState(0);
   const scrollTimerRef = React.useRef<number | null>(null);
   const clearHighlightTimerRef = React.useRef<number | null>(null);
+  const allCompleteTimerRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
     return () => {
       if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
       if (clearHighlightTimerRef.current !== null) window.clearTimeout(clearHighlightTimerRef.current);
+      if (allCompleteTimerRef.current !== null) window.clearTimeout(allCompleteTimerRef.current);
     };
   }, []);
+
+  const proceedAfterAllCompleted = React.useCallback(() => {
+    if (allCompleteTimerRef.current !== null) {
+      window.clearTimeout(allCompleteTimerRef.current);
+      allCompleteTimerRef.current = null;
+    }
+    setShowAllCompletedModal(false);
+    window.setTimeout(() => {
+      onAllOrdersCompleted?.();
+    }, 240);
+  }, [onAllOrdersCompleted]);
 
   React.useEffect(() => {
     if (!autoFocusOrder || orders.length === 0) return;
@@ -235,7 +253,17 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
       const res = await submitOrder(orderId);
       setProcessingId(null);
       if (res.success) {
-        // Successful feedback modal is disabled per user request
+        const alreadyDone = (currentUser.completedOrderIds || []).includes(orderId);
+        const nextCompletedCount = alreadyDone ? completedCount : completedCount + 1;
+        if (nextCompletedCount >= totalRequiredOrders) {
+          setSuccessReward(reward);
+          setCompletedFinalBalance(Math.round((currentUser.walletBalance + reward) * 100) / 100);
+          setShowAllCompletedModal(true);
+          if (allCompleteTimerRef.current !== null) window.clearTimeout(allCompleteTimerRef.current);
+          allCompleteTimerRef.current = window.setTimeout(() => {
+            proceedAfterAllCompleted();
+          }, 3000);
+        }
       } else {
         alert(res.message);
       }
@@ -702,6 +730,136 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
           </div>
         )
       )}
+
+      {/* ALL 10 ORDERS COMPLETED CONGRATULATION CELEBRATION MODAL */}
+      <AnimatePresence>
+        {showAllCompletedModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-slate-950/75 flex items-center justify-center p-4 z-50 backdrop-blur-sm overflow-hidden"
+          >
+            {/* Animated Confetti Particles */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              {Array.from({ length: 24 }).map((_, i) => {
+                const colors = ['bg-amber-400', 'bg-emerald-400', 'bg-yellow-300', 'bg-white', 'bg-teal-300', 'bg-orange-400'];
+                const leftPct = ((i * 17) % 100);
+                const driftX = (i % 2 === 0 ? 1 : -1) * (20 + (i % 5) * 14);
+                const duration = 2.1 + (i % 4) * 0.35;
+                const delay = (i % 6) * 0.08;
+                return (
+                  <motion.span
+                    key={i}
+                    initial={{ y: -30, x: 0, opacity: 0, rotate: 0, scale: 0.6 }}
+                    animate={{
+                      y: ['0vh', '95vh'],
+                      x: [0, driftX],
+                      opacity: [0, 1, 1, 0],
+                      rotate: [0, i % 2 === 0 ? 360 : -360],
+                      scale: [0.6, 1.15, 0.9],
+                    }}
+                    transition={{ duration, delay, ease: 'easeOut', repeat: 1 }}
+                    style={{ left: `${leftPct}%`, top: '-12px' }}
+                    className={`absolute w-2.5 h-3.5 rounded-sm ${colors[i % colors.length]} shadow-sm`}
+                  />
+                );
+              })}
+            </div>
+
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0, y: 24 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.92, opacity: 0, y: 12 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+              className="bg-white rounded-[30px] p-6 max-w-sm w-full text-center space-y-4 border-2 border-amber-200 shadow-2xl relative overflow-hidden z-10"
+            >
+              {/* Soft celebratory top glow */}
+              <div className="absolute -top-16 left-1/2 -translate-x-1/2 w-56 h-36 bg-amber-300/30 rounded-full blur-2xl pointer-events-none" />
+
+              {/* Animated Trophy Emblem */}
+              <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
+                <motion.div
+                  animate={{ scale: [1, 1.35, 1], opacity: [0.55, 0, 0.55] }}
+                  transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+                  className="absolute inset-0 rounded-full bg-amber-300/40"
+                />
+                <motion.div
+                  initial={{ rotate: -18, scale: 0.5 }}
+                  animate={{ rotate: [0, -8, 8, 0], scale: 1 }}
+                  transition={{ duration: 0.9, ease: 'easeOut' }}
+                  className="relative w-20 h-20 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-slate-950 flex items-center justify-center shadow-lg border-4 border-amber-100"
+                >
+                  <Trophy size={38} className="drop-shadow-xs" />
+                </motion.div>
+              </div>
+
+              <div className="space-y-1.5 relative">
+                <motion.span
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.15 }}
+                  className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full"
+                >
+                  <Sparkles size={11} />
+                  <span>{totalRequiredOrders}/{totalRequiredOrders} Completed</span>
+                </motion.span>
+                <h3 className="text-xl font-black text-slate-900 tracking-tight pt-1">
+                  {language === 'am' ? 'እንኳን ደስ አለዎት!' : 'Congratulations!'}
+                </h3>
+                <p className="text-xs font-semibold text-slate-600 leading-relaxed px-2">
+                  {language === 'am'
+                    ? `ሁሉንም ${totalRequiredOrders} ትዕዛዞች አጠናቀዋል! ገንዘብ ለማውጣት የባንክ አካውንትዎን ይመዝግቡ።`
+                    : `You completed all ${totalRequiredOrders} orders! Let's register your bank account so you can withdraw your earnings.`}
+                </p>
+              </div>
+
+              <motion.div
+                initial={{ scale: 0.92, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ delay: 0.25 }}
+                className="bg-gradient-to-br from-emerald-50 to-amber-50/70 border border-emerald-200/80 p-4 rounded-2xl space-y-1"
+              >
+                <span className="block text-[10px] text-emerald-800 font-black uppercase tracking-wider">
+                  {language === 'am' ? 'የሚወጣ ቀሪ ሂሳብ' : 'Available Balance Ready'}
+                </span>
+                <span className="block text-2xl font-black text-emerald-700 tabular-nums">
+                  {formatPrice(completedFinalBalance)}
+                </span>
+                {successReward > 0 && (
+                  <span className="block text-[10px] font-bold text-amber-700">
+                    +{formatPrice(successReward)} final reward added
+                  </span>
+                )}
+              </motion.div>
+
+              <button
+                type="button"
+                onClick={proceedAfterAllCompleted}
+                className="w-full bg-deep-forest hover:bg-emerald-950 active:scale-[0.98] text-white font-black py-3.5 px-4 rounded-2xl shadow-lg transition-all text-xs cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <span>{language === 'am' ? 'የባንክ አካውንት ይመዝግቡ' : 'Register Bank Account'}</span>
+                <ChevronRight size={15} />
+              </button>
+
+              {/* Smooth auto-redirect countdown bar */}
+              <div className="space-y-1 pt-0.5">
+                <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                  <motion.div
+                    initial={{ width: '0%' }}
+                    animate={{ width: '100%' }}
+                    transition={{ duration: 3, ease: 'linear' }}
+                    className="h-full bg-gradient-to-r from-emerald-500 to-amber-400 rounded-full"
+                  />
+                </div>
+                <span className="block text-[9.5px] font-bold text-slate-400">
+                  {language === 'am' ? 'ወደ ባንክ ምዝገባ በመውሰድ ላይ...' : 'Opening bank account registration...'}
+                </span>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* TASK COMPLETE CELEBRATION MODAL */}
       <AnimatePresence>
