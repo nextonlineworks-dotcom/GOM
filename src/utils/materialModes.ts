@@ -78,13 +78,39 @@ export function getMatchedReferralCount(user: User, allUsers: User[] = []): numb
 export function getEffectiveInvitedCount(
   user: User,
   allUsers: User[] = [],
-  claimedInviteRewardsCount: number = 0
+  claimedInviteRewardsCount: number = 0,
+  claimedPhoneTails?: string[]
 ): number {
-  return Math.max(
-    Math.max(0, Math.floor(Number(user.referralCount) || 0)),
-    getMatchedReferralCount(user, allUsers),
-    Math.max(0, Math.floor(Number(claimedInviteRewardsCount) || 0))
-  );
+  const adminAddedCount = Array.isArray(user.adminInvitedMembers)
+    ? user.adminInvitedMembers.length
+    : 0;
+  const claimedCount = Math.max(0, Math.floor(Number(claimedInviteRewardsCount) || 0));
+  const storedReferralCount = Math.max(0, Math.floor(Number(user.referralCount) || 0));
+
+  let uniqueRealInviteCount: number;
+  if (claimedPhoneTails) {
+    const claimedTailSet = new Set(claimedPhoneTails.filter(Boolean).map(t => t.slice(-4)));
+    const userPhoneDigits = (user.phoneNumber || '').replace(/[^0-9]/g, '');
+    const userInviteCodeUpper = (user.inviteCode || '').trim().toUpperCase();
+    const extraMatchedCount = allUsers.filter(u => {
+      if (u.id === user.id || !u.referredBy) return false;
+      const ref = String(u.referredBy).trim();
+      const refDigits = ref.replace(/[^0-9]/g, '');
+      const isMatch =
+        ref === user.id ||
+        Boolean(user.phoneNumber && ref === user.phoneNumber) ||
+        (userPhoneDigits.length >= 6 && refDigits === userPhoneDigits) ||
+        Boolean(userInviteCodeUpper && ref.toUpperCase() === userInviteCodeUpper);
+      if (!isMatch) return false;
+      const tail = (u.phoneNumber || '').replace(/[^0-9]/g, '').slice(-4);
+      return !tail || !claimedTailSet.has(tail);
+    }).length;
+    uniqueRealInviteCount = claimedCount + extraMatchedCount;
+  } else {
+    uniqueRealInviteCount = Math.max(claimedCount, getMatchedReferralCount(user, allUsers));
+  }
+
+  return Math.max(uniqueRealInviteCount + adminAddedCount, storedReferralCount);
 }
 
 export function hasWithdrawnInCurrentCycle(
@@ -140,14 +166,20 @@ export function getCycleResetEligibility(
     amount?: number;
     createdAt?: string;
   }> = [],
-  claimedInviteRewardsCount: number = 0
+  claimedInviteRewardsCount: number = 0,
+  claimedPhoneTails?: string[]
 ): CycleResetEligibility {
   const completedCycles = Math.max(0, Math.floor(Number(user.completedCycles) || 0));
   const requiredOrders = getUserRequiredOrderCount(user);
   const completedOrders = (user.completedOrderIds || []).length;
   const ordersCompleted = completedOrders >= requiredOrders;
   const hasWithdrawnOnce = hasWithdrawnInCurrentCycle(user, transactions);
-  const invitedCount = getEffectiveInvitedCount(user, allUsers, claimedInviteRewardsCount);
+  const invitedCount = getEffectiveInvitedCount(
+    user,
+    allUsers,
+    claimedInviteRewardsCount,
+    claimedPhoneTails
+  );
   const requiredInvites = getRequiredInvitesForNextCycle(completedCycles);
   const invitesMet = invitedCount >= requiredInvites;
 

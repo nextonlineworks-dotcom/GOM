@@ -27,7 +27,11 @@ import {
   Share,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { getUserRequiredOrderCount, generateRandomInvitedMembers } from '../utils/materialModes';
+import {
+  getUserRequiredOrderCount,
+  getEffectiveInvitedCount,
+  generateRandomInvitedMembers,
+} from '../utils/materialModes';
 import { getPlatformEnvironment, isAdminAccountEntity, startWebsiteApkDownload } from '../utils/platform';
 import { getInviteTranslations } from '../utils/inviteTranslations';
 import { getUiTranslations } from '../utils/uiTranslations';
@@ -80,7 +84,7 @@ interface InviteGiftSectionProps {
 export const InviteGiftSection: React.FC<InviteGiftSectionProps> = ({ mode = 'all' }) => {
   const showInvitation = mode === 'all' || mode === 'invitation';
   const showGift = mode === 'all' || mode === 'gift';
-  const { currentUser, formatPrice, redeemGiftCode, creditInviteGiftReward, language } = useApp();
+  const { currentUser, users, formatPrice, redeemGiftCode, creditInviteGiftReward, language } = useApp();
   const it = useMemo(() => getInviteTranslations(language), [language]);
 
   const userPhone = (currentUser?.phoneNumber || '').trim();
@@ -385,6 +389,39 @@ export const InviteGiftSection: React.FC<InviteGiftSectionProps> = ({ mode = 'al
       createdAt: entry.createdAt,
     }));
 
+    const claimedTails = new Set<string>(claimed.map(c => c.phoneTail).filter((t): t is string => Boolean(t)));
+    const userPhoneDigits = (currentUser?.phoneNumber || '').replace(/[^0-9]/g, '');
+    const userInviteCodeUpper = (currentUser?.inviteCode || '').trim().toUpperCase();
+    const matchedReferrals = currentUser
+      ? (users || [])
+          .filter(u => {
+            if (u.id === currentUser.id || !u.referredBy) return false;
+            const ref = String(u.referredBy).trim();
+            if (ref === currentUser.id) return true;
+            if (currentUser.phoneNumber && ref === currentUser.phoneNumber) return true;
+            const refDigits = ref.replace(/[^0-9]/g, '');
+            if (userPhoneDigits.length >= 6 && refDigits === userPhoneDigits) return true;
+            if (userInviteCodeUpper && ref.toUpperCase() === userInviteCodeUpper) return true;
+            return false;
+          })
+          .filter(u => {
+            const tail = (u.phoneNumber || '').replace(/[^0-9]/g, '').slice(-4);
+            return !tail || !claimedTails.has(tail);
+          })
+          .map(u => {
+            const phoneDigits = (u.phoneNumber || '').replace(/[^0-9]/g, '');
+            const tail = phoneDigits.slice(-4);
+            return {
+              id: `ref-${u.id}`,
+              name: (u.username || u.userName || '').trim() || (tail ? `Member ${tail}` : it.defaultMemberName),
+              phoneTail: tail,
+              amount: INVITE_BONUS_AMOUNT,
+              status: completedOrders >= requiredOrders ? ('credited' as const) : ('pending' as const),
+              createdAt: u.createdAt || new Date().toISOString(),
+            };
+          })
+      : [];
+
     const adminAdded = Array.isArray(currentUser?.adminInvitedMembers)
       ? currentUser.adminInvitedMembers.map(m => ({
           id: m.id,
@@ -396,11 +433,14 @@ export const InviteGiftSection: React.FC<InviteGiftSectionProps> = ({ mode = 'al
         }))
       : [];
 
-    const combined = [...claimed, ...adminAdded];
-    const targetCount = Math.max(
-      combined.length,
-      Math.max(0, Math.floor(Number(currentUser?.referralCount) || 0))
-    );
+    const combined = [...claimed, ...matchedReferrals, ...adminAdded];
+    const targetCount = currentUser
+      ? Math.max(
+          combined.length,
+          getEffectiveInvitedCount(currentUser, users || [], claimed.length, Array.from(claimedTails))
+        )
+      : combined.length;
+
     if (targetCount > combined.length) {
       const missing = targetCount - combined.length;
       const fallbackEntries = generateRandomInvitedMembers(missing, {
@@ -415,9 +455,8 @@ export const InviteGiftSection: React.FC<InviteGiftSectionProps> = ({ mode = 'al
     return combined;
   }, [
     inviteState.claimedRewards,
-    currentUser?.adminInvitedMembers,
-    currentUser?.referralCount,
-    currentUser?.id,
+    currentUser,
+    users,
     userPhone,
     completedOrders,
     requiredOrders,

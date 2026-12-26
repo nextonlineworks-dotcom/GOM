@@ -311,14 +311,16 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
     }, 320);
   };
 
-  const claimedInviteRewardsCount = currentUser
-    ? getUserInviteState(currentUser.phoneNumber).claimedRewards.length
-    : 0;
+  const claimedInviteRewards = currentUser
+    ? getUserInviteState(currentUser.phoneNumber).claimedRewards
+    : [];
+  const claimedPhoneTails = claimedInviteRewards.map(r => (r.inviteePhoneKey || '').slice(-4));
   const cycleEligibility = getCycleResetEligibility(
     currentUser,
     users || [],
     transactions || [],
-    claimedInviteRewardsCount
+    claimedInviteRewards.length,
+    claimedPhoneTails
   );
 
   const handleConfirmCycleReset = async () => {
@@ -1505,7 +1507,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       <div className="min-w-0">
                         <p className="text-xs font-black text-slate-900">3. Invite Friends</p>
                         <p className="text-[10px] font-semibold text-slate-500">
-                          Need {cycleEligibility.requiredInvites} invited person{cycleEligibility.requiredInvites === 1 ? '' : 's'} for Cycle #{cycleEligibility.nextCycle}
+                          Need {cycleEligibility.requiredInvites} in your Team list for Cycle #{cycleEligibility.nextCycle}
                         </p>
                       </div>
                     </div>

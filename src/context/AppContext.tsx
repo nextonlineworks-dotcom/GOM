@@ -877,11 +877,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const storedReferralEarnings = cleanUser.referralEarnings || 0;
     const missingReferralRewards = Math.max(0, calculatedReferralEarnings - storedReferralEarnings);
 
-    if (missingReferralRewards > 0 || (cleanUser.referralCount || 0) !== referredCount || storedReferralEarnings !== calculatedReferralEarnings) {
+    const adminMembersCount = Array.isArray(cleanUser.adminInvitedMembers)
+      ? cleanUser.adminInvitedMembers.length
+      : 0;
+    const minReferralCount = Math.max(cleanUser.referralCount || 0, referredCount, adminMembersCount);
+    const minReferralEarnings = Math.max(storedReferralEarnings, calculatedReferralEarnings);
+
+    if (
+      missingReferralRewards > 0 ||
+      (cleanUser.referralCount || 0) < minReferralCount ||
+      storedReferralEarnings < minReferralEarnings
+    ) {
       return {
         ...cleanUser,
-        referralCount: referredCount,
-        referralEarnings: calculatedReferralEarnings,
+        referralCount: minReferralCount,
+        referralEarnings: minReferralEarnings,
         walletBalance: cleanUser.walletBalance + missingReferralRewards,
       };
     }
@@ -5600,8 +5610,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const resetOrderCycle = async () => {
     if (!currentUser) return { success: false, message: 'No user is currently logged in.' };
     
-    const claimedRewardsCount = getUserInviteState(currentUser.phoneNumber).claimedRewards.length;
-    const eligibility = getCycleResetEligibility(currentUser, users, transactions, claimedRewardsCount);
+    const claimedRewards = getUserInviteState(currentUser.phoneNumber).claimedRewards;
+    const claimedPhoneTails = claimedRewards.map(r => (r.inviteePhoneKey || '').slice(-4));
+    const eligibility = getCycleResetEligibility(
+      currentUser,
+      users,
+      transactions,
+      claimedRewards.length,
+      claimedPhoneTails
+    );
     const missing: string[] = [];
 
     if (!eligibility.ordersCompleted) {
@@ -5946,9 +5963,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const safeDelta = Math.trunc(Number(delta) || 0);
     if (safeDelta === 0) return { success: false, message: 'Enter a valid number greater than 0.' };
 
-    const claimedRewardsCount = getUserInviteState(userToUpdate.phoneNumber).claimedRewards.length;
+    const claimedRewards = getUserInviteState(userToUpdate.phoneNumber).claimedRewards;
+    const claimedPhoneTails = claimedRewards.map(r => (r.inviteePhoneKey || '').slice(-4));
     const baseCount = safeDelta > 0
-      ? getEffectiveInvitedCount(userToUpdate, users, claimedRewardsCount)
+      ? getEffectiveInvitedCount(userToUpdate, users, claimedRewards.length, claimedPhoneTails)
       : Math.max(0, Math.floor(Number(userToUpdate.referralCount) || 0));
     const newCount = Math.max(0, baseCount + safeDelta);
 
