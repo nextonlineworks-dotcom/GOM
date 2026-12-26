@@ -16,6 +16,10 @@ export const users = pgTable('users', {
   referredBy: text('referred_by'),
   referralCount: integer('referral_count').default(0).notNull(),
   referralEarnings: real('referral_earnings').default(0.0).notNull(),
+  pendingInviteEarnings: real('pending_invite_earnings').default(0.0).notNull(),
+  adminInvitedMembers: jsonb('admin_invited_members').default([]).notNull(),
+  completedCycles: integer('completed_cycles').default(0).notNull(),
+  lastCycleResetAt: text('last_cycle_reset_at'),
   cycleProductOverrides: jsonb('cycle_product_overrides').default([]).notNull(), // list of custom overrides
   lastOrderCompletedAt: text('last_order_completed_at'),
   deviceId: text('device_id'),

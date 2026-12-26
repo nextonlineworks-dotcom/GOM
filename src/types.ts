@@ -48,6 +48,9 @@ export interface User {
   referralCount?: number; // number of successful referrals
   referralEarnings?: number; // total earned from referrals
   pendingInviteEarnings?: number; // locked invitation earnings released into wallet once assigned orders are completed
+  adminInvitedMembers?: AdminInvitedMember[]; // admin-added invited team members with generated names
+  completedCycles?: number; // number of fully completed & reset order cycles (0 = first cycle)
+  lastCycleResetAt?: string; // ISO timestamp of the last cycle reset (used to verify withdrawal in current cycle)
   cycleProductOverrides?: { id: number; productName: string; productImage: string }[];
   lastOrderCompletedAt?: string; // ISO string representing when the last order task was completed
   deviceId?: string; // unique device identifier to prevent multiple accounts per device
@@ -81,6 +84,15 @@ export interface LockedOrderData {
   requiredRecharge: number;
   walletBefore: number;
   orderStatus?: string;
+}
+
+export interface AdminInvitedMember {
+  id: string;
+  name: string;
+  phoneTail: string;
+  amount: number;
+  status: 'pending' | 'credited';
+  createdAt: string;
 }
 
 export interface AdminGiftCode {

@@ -6,7 +6,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { useTranslation } from '../utils/translations';
-import { getUserRequiredOrderCount } from '../utils/materialModes';
+import { getUserRequiredOrderCount, getCycleResetEligibility, CYCLE_INVITE_THRESHOLDS } from '../utils/materialModes';
+import { getUserInviteState } from '../utils/inviteStorage';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Lock, 
@@ -103,6 +104,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
     addToCart, 
     resetOrderCycle, 
     transactions, 
+    users,
     language, 
     formatPrice,
     redeemOrderCode
@@ -118,6 +120,9 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
   const [selectedOrderForGuide, setSelectedOrderForGuide] = useState<any | null>(null);
   const [successReward, setSuccessReward] = useState(0);
   const [timeLeft, setTimeLeft] = useState<number>(0);
+  const [showResetCycleModal, setShowResetCycleModal] = useState(false);
+  const [resetCycleFeedback, setResetCycleFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [resetCycleBusy, setResetCycleBusy] = useState(false);
 
   // Admin Order Code Modal States
   const [showOrderCodeModal, setShowOrderCodeModal] = useState(false);
@@ -297,28 +302,45 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
     
     lastTapRef.current = now;
 
-    // Give a brief window for second tap, else handle single click
-    setTimeout(async () => {
+    // Give a brief window for second tap, else open Reset Cycle Requirements modal
+    setTimeout(() => {
       // If a second tap occurred, lastTapRef was reset to 0
       if (lastTapRef.current !== now) return;
-
-      const isCycleCompleted = currentUser && (currentUser.completedOrderIds || []).length >= totalRequiredOrders;
-      if (!isCycleCompleted) {
-        const doneCount = currentUser?.completedOrderIds?.length || 0;
-        const wantCode = window.confirm(
-          `Order Cycle Incomplete: You have completed ${doneCount}/${totalRequiredOrders} orders.\n\nTo reset cycle normally, complete all ${totalRequiredOrders} orders.\n\n👉 Do you have an Admin Order Completion Code to activate? Click OK to enter code.`
-        );
-        if (wantCode) {
-          openCodeActivationModal();
-        }
-        return;
-      }
-
-      const res = await resetOrderCycle();
-      if (res && res.message) {
-        alert(t('cycleResetAlert'));
-      }
+      setResetCycleFeedback(null);
+      setShowResetCycleModal(true);
     }, 320);
+  };
+
+  const claimedInviteRewardsCount = currentUser
+    ? getUserInviteState(currentUser.phoneNumber).claimedRewards.length
+    : 0;
+  const cycleEligibility = getCycleResetEligibility(
+    currentUser,
+    users || [],
+    transactions || [],
+    claimedInviteRewardsCount
+  );
+
+  const handleConfirmCycleReset = async () => {
+    if (resetCycleBusy) return;
+    setResetCycleBusy(true);
+    setResetCycleFeedback(null);
+    try {
+      const res = await resetOrderCycle();
+      if (res.success) {
+        setResetCycleFeedback({ type: 'success', text: res.message || t('cycleResetAlert') });
+        setTimeout(() => {
+          setShowResetCycleModal(false);
+          setResetCycleFeedback(null);
+        }, 1200);
+      } else {
+        setResetCycleFeedback({ type: 'error', text: res.message });
+      }
+    } catch (e: any) {
+      setResetCycleFeedback({ type: 'error', text: e?.message || 'Unable to reset cycle.' });
+    } finally {
+      setResetCycleBusy(false);
+    }
   };
 
   const handleActivateOrderCode = async () => {
@@ -368,17 +390,17 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
             openCodeActivationModal();
           }}
           className={`font-bold text-[9px] uppercase tracking-wider px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs min-h-[30px] ${
-            currentUser && completedCount >= totalRequiredOrders
+            cycleEligibility.canReset
               ? 'bg-bronze hover:bg-bronze-hover text-white border-bronze animate-pulse' 
               : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
           }`}
           title={
-            currentUser && completedCount >= totalRequiredOrders 
-              ? "Reset task cycle to start over with brand new materials (or double-tap to enter code)" 
-              : `Complete all ${totalRequiredOrders} tasks to reset cycle. Double-tap to activate Admin Order Code.`
+            cycleEligibility.canReset
+              ? `Reset task cycle to start Cycle #${cycleEligibility.nextCycle}`
+              : `Cycle #${cycleEligibility.currentCycle} reset requirements (tap to view)`
           }
         >
-          {currentUser && completedCount >= totalRequiredOrders ? (
+          {cycleEligibility.canReset ? (
             <RefreshCw size={10} className="animate-spin" style={{ animationDuration: '3s' }} />
           ) : (
             <KeyRound size={11} className="text-blue-600" />
@@ -1362,6 +1384,188 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   )}
                   <span>Activate Code</span>
                 </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* RESET CYCLE REQUIREMENTS MODAL */}
+      <AnimatePresence>
+        {showResetCycleModal && (
+          <div
+            className="fixed inset-0 z-[80] bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => !resetCycleBusy && setShowResetCycleModal(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.94, opacity: 0, y: 12 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.94, opacity: 0, y: 12 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-[26px] w-full max-w-sm overflow-hidden shadow-2xl border border-slate-200"
+            >
+              <div className="px-5 py-4 bg-deep-forest text-white flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+                    <RefreshCw size={17} />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-black tracking-tight leading-tight">
+                      Reset Order Cycle
+                    </h3>
+                    <p className="text-[10px] font-bold text-amber-200">
+                      Cycle #{cycleEligibility.currentCycle} → Cycle #{cycleEligibility.nextCycle}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={resetCycleBusy}
+                  onClick={() => setShowResetCycleModal(false)}
+                  className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-3.5">
+                <p className="text-[11px] font-semibold text-slate-600 leading-relaxed">
+                  Complete all 3 requirements below to reset your orders and start <strong className="text-slate-950">Cycle #{cycleEligibility.nextCycle}</strong>:
+                </p>
+
+                <div className="space-y-2.5">
+                  {/* Rule 1a: Complete all orders */}
+                  <div
+                    className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${
+                      cycleEligibility.ordersCompleted
+                        ? 'bg-emerald-50 border-emerald-200'
+                        : 'bg-slate-50 border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {cycleEligibility.ordersCompleted ? (
+                        <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
+                      ) : (
+                        <Lock size={16} className="text-amber-600 shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-slate-900">1. Complete Current Cycle</p>
+                        <p className="text-[10px] font-semibold text-slate-500">Finish all {cycleEligibility.requiredOrders} assigned orders</p>
+                      </div>
+                    </div>
+                    <span className={`text-[11px] font-black tabular-nums px-2 py-0.5 rounded-full shrink-0 ${
+                      cycleEligibility.ordersCompleted ? 'bg-emerald-200 text-emerald-900' : 'bg-amber-100 text-amber-800'
+                    }`}>
+                      {cycleEligibility.completedOrders}/{cycleEligibility.requiredOrders}
+                    </span>
+                  </div>
+
+                  {/* Rule 1b: Withdraw once */}
+                  <div
+                    className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${
+                      cycleEligibility.hasWithdrawnOnce
+                        ? 'bg-emerald-50 border-emerald-200'
+                        : 'bg-slate-50 border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {cycleEligibility.hasWithdrawnOnce ? (
+                        <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
+                      ) : (
+                        <Lock size={16} className="text-amber-600 shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-slate-900">2. Withdraw Once</p>
+                        <p className="text-[10px] font-semibold text-slate-500">Submit 1 withdrawal of any amount in this cycle</p>
+                      </div>
+                    </div>
+                    <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full shrink-0 ${
+                      cycleEligibility.hasWithdrawnOnce ? 'bg-emerald-200 text-emerald-900' : 'bg-amber-100 text-amber-800'
+                    }`}>
+                      {cycleEligibility.hasWithdrawnOnce ? 'Done' : 'Pending'}
+                    </span>
+                  </div>
+
+                  {/* Rule 2: Invite requirement */}
+                  <div
+                    className={`rounded-2xl p-3 border flex items-center justify-between gap-2 ${
+                      cycleEligibility.invitesMet
+                        ? 'bg-emerald-50 border-emerald-200'
+                        : 'bg-slate-50 border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {cycleEligibility.invitesMet ? (
+                        <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
+                      ) : (
+                        <Lock size={16} className="text-amber-600 shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-slate-900">3. Invite Friends</p>
+                        <p className="text-[10px] font-semibold text-slate-500">
+                          Need {cycleEligibility.requiredInvites} invited person{cycleEligibility.requiredInvites === 1 ? '' : 's'} for Cycle #{cycleEligibility.nextCycle}
+                        </p>
+                      </div>
+                    </div>
+                    <span className={`text-[11px] font-black tabular-nums px-2 py-0.5 rounded-full shrink-0 ${
+                      cycleEligibility.invitesMet ? 'bg-emerald-200 text-emerald-900' : 'bg-amber-100 text-amber-800'
+                    }`}>
+                      {cycleEligibility.invitedCount}/{cycleEligibility.requiredInvites}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="bg-amber-50 border border-amber-200/70 rounded-xl px-3 py-2 text-[10px] font-semibold text-amber-950 leading-relaxed">
+                  <span className="font-black">Invite progression per cycle:</span>{' '}
+                  {CYCLE_INVITE_THRESHOLDS.join(' → ')} → ...
+                </div>
+
+                {resetCycleFeedback && (
+                  <div
+                    className={`p-2.5 rounded-xl text-[11px] font-bold flex items-start gap-2 border ${
+                      resetCycleFeedback.type === 'success'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-rose-50 text-rose-700 border-rose-200'
+                    }`}
+                  >
+                    {resetCycleFeedback.type === 'success' ? (
+                      <CheckCircle2 size={14} className="shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+                    )}
+                    <span>{resetCycleFeedback.text}</span>
+                  </div>
+                )}
+
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={!cycleEligibility.canReset || resetCycleBusy}
+                    onClick={handleConfirmCycleReset}
+                    className="w-full min-h-[44px] rounded-xl bg-bronze hover:bg-bronze-hover disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                  >
+                    <RefreshCw size={14} className={resetCycleBusy ? 'animate-spin' : ''} />
+                    <span>
+                      {resetCycleBusy
+                        ? 'Resetting...'
+                        : `Start Cycle #${cycleEligibility.nextCycle}`}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowResetCycleModal(false);
+                      openCodeActivationModal();
+                    }}
+                    className="w-full min-h-[38px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <KeyRound size={13} className="text-blue-600" />
+                    <span>Have an Admin Order Code?</span>
+                  </button>
+                </div>
               </div>
             </motion.div>
           </div>

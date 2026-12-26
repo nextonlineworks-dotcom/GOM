@@ -6,6 +6,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useApp, isSamePhone, getSimulatedCostAndBalanceForUser } from '../context/AppContext';
 import { User, SavedAccount } from '../types';
+import { getEffectiveInvitedCount, getRequiredInvitesForNextCycle } from '../utils/materialModes';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Users, 
@@ -429,6 +430,8 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
     adminChangeUserPassword,
     adminDeleteUser,
     adminUpdateUserStage,
+    adminAdjustUserInvites,
+    adminAdjustUserLockedAmount,
     adminGeneratedCodes,
     usedCodes,
     generateOfflineRechargeCode,
@@ -786,6 +789,8 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
   // Helper state variables for admin user account management
   const [userPasswordInputs, setUserPasswordInputs] = useState<{ [userId: string]: string }>({});
   const [userStageInputs, setUserStageInputs] = useState<{ [userId: string]: string }>({});
+  const [adjustInviteCounts, setAdjustInviteCounts] = useState<{ [userId: string]: string }>({});
+  const [adjustLockedAmounts, setAdjustLockedAmounts] = useState<{ [userId: string]: string }>({});
   const [userFeedback, setUserFeedback] = useState<{ [userId: string]: { type: 'success' | 'error'; message: string } }>({});
   const [expandedInvites, setExpandedInvites] = useState<{ [userId: string]: boolean }>({});
 
@@ -960,6 +965,50 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
     adjustUserBalance(userId, isAddition ? val : -val);
     setAdjustAmounts(prev => ({ ...prev, [userId]: '' }));
     alert(`Successfully ${isAddition ? 'added' : 'deducted'} ${val} ETB ${isAddition ? 'to' : 'from'} user's balance.`);
+  };
+
+  const handleAdjustUserInvitesSubmit = async (userId: string, isAddition: boolean) => {
+    const rawVal = adjustInviteCounts[userId];
+    const val = Math.trunc(Number(rawVal));
+    if (!rawVal || isNaN(val) || val <= 0) {
+      alert('Please enter a valid number of invites greater than 0.');
+      return;
+    }
+    const res = await adminAdjustUserInvites(userId, isAddition ? val : -val);
+    setAdjustInviteCounts(prev => ({ ...prev, [userId]: '' }));
+    setUserFeedback(prev => ({
+      ...prev,
+      [userId]: { type: res.success ? 'success' : 'error', message: res.message },
+    }));
+    setTimeout(() => {
+      setUserFeedback(prev => {
+        const copy = { ...prev };
+        delete copy[userId];
+        return copy;
+      });
+    }, 4000);
+  };
+
+  const handleAdjustUserLockedAmountSubmit = async (userId: string, isAddition: boolean) => {
+    const rawVal = adjustLockedAmounts[userId];
+    const val = Number(rawVal);
+    if (!rawVal || isNaN(val) || val <= 0) {
+      alert('Please enter a valid locked amount greater than 0.');
+      return;
+    }
+    const res = await adminAdjustUserLockedAmount(userId, isAddition ? val : -val);
+    setAdjustLockedAmounts(prev => ({ ...prev, [userId]: '' }));
+    setUserFeedback(prev => ({
+      ...prev,
+      [userId]: { type: res.success ? 'success' : 'error', message: res.message },
+    }));
+    setTimeout(() => {
+      setUserFeedback(prev => {
+        const copy = { ...prev };
+        delete copy[userId];
+        return copy;
+      });
+    }, 4000);
   };
 
   const handleAdminChangePasswordSubmit = async (userId: string) => {
@@ -2275,7 +2324,11 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                       )) ||
                       (u?.referredBy && user?.inviteCode && String(u.referredBy).trim().toUpperCase() === String(user.inviteCode).trim().toUpperCase())
                     );
-                    const invitedCount = invitedPersons.length;
+                    const adminAddedMembers = Array.isArray(user.adminInvitedMembers) ? user.adminInvitedMembers : [];
+                    const totalPartnersShown = Math.max(
+                      invitedPersons.length + adminAddedMembers.length,
+                      Number(user.referralCount) || 0
+                    );
                     const isExpanded = expandedInvites[user.id] !== false;
                     return (
                       <div className="bg-slate-50 border border-slate-200/60 rounded-xl p-2.5 text-[11px] text-slate-600 space-y-1.5">
@@ -2285,36 +2338,58 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                           className="w-full flex justify-between items-center text-[9px] font-black text-slate-500 uppercase tracking-wider hover:text-slate-700 transition-colors focus:outline-none cursor-pointer"
                         >
                           <span className="flex items-center gap-1 text-slate-600">
-                            👥 Invited Partners ({invitedCount})
+                            👥 Invited Partners ({totalPartnersShown})
                           </span>
                           <span className="text-slate-400 font-extrabold">{isExpanded ? '▼ Hide' : '▶ Show'}</span>
                         </button>
                         
                         {isExpanded && (
                           <div className="pt-1.5 space-y-1.5 border-t border-slate-200/60 max-h-[160px] overflow-y-auto pr-0.5">
-                            {invitedCount === 0 ? (
+                            {invitedPersons.length === 0 && adminAddedMembers.length === 0 ? (
                               <div className="text-[10px] text-slate-400 text-center py-1 font-semibold italic">No invites yet.</div>
                             ) : (
-                              invitedPersons.map(member => (
-                                <div key={member.id} className="bg-white border border-slate-100 rounded-lg p-2 flex justify-between items-center text-[10px] shadow-xs">
-                                  <div className="space-y-0.5">
-                                    <div className="font-extrabold text-slate-800">
-                                      {formatUserPhoneId(member.phoneNumber)}
+                              <>
+                                {invitedPersons.map(member => (
+                                  <div key={member.id} className="bg-white border border-slate-100 rounded-lg p-2 flex justify-between items-center text-[10px] shadow-xs">
+                                    <div className="space-y-0.5">
+                                      <div className="font-extrabold text-slate-800">
+                                        {formatUserPhoneId(member.phoneNumber)}
+                                      </div>
+                                      <div className="text-[8px] text-slate-400 font-bold">
+                                        Joined: {member.createdAt ? new Date(member.createdAt).toLocaleDateString() : 'N/A'}
+                                      </div>
                                     </div>
-                                    <div className="text-[8px] text-slate-400 font-bold">
-                                      Joined: {member.createdAt ? new Date(member.createdAt).toLocaleDateString() : 'N/A'}
+                                    <div className="text-right space-y-0.5">
+                                      <div className="font-extrabold text-slate-700">
+                                        {formatPrice(member.walletBalance)}
+                                      </div>
+                                      <div className="text-[8px] text-bronze font-black">
+                                        Order {Math.min(10, member.currentOrderIndex + 1)}/10
+                                      </div>
                                     </div>
                                   </div>
-                                  <div className="text-right space-y-0.5">
-                                    <div className="font-extrabold text-slate-700">
-                                      {formatPrice(member.walletBalance)}
+                                ))}
+                                {adminAddedMembers.map(member => (
+                                  <div key={member.id} className="bg-white border border-amber-100 rounded-lg p-2 flex justify-between items-center text-[10px] shadow-xs">
+                                    <div className="space-y-0.5">
+                                      <div className="font-extrabold text-slate-800">
+                                        {member.name} <span className="font-mono text-slate-400 font-bold">•••{member.phoneTail}</span>
+                                      </div>
+                                      <div className="text-[8px] text-slate-400 font-bold">
+                                        Joined: {member.createdAt ? new Date(member.createdAt).toLocaleDateString() : 'N/A'}
+                                      </div>
                                     </div>
-                                    <div className="text-[8px] text-bronze font-black">
-                                      Order {Math.min(10, member.currentOrderIndex + 1)}/10
+                                    <div className="text-right space-y-0.5">
+                                      <div className="font-extrabold text-emerald-700">
+                                        +{formatPrice(member.amount)}
+                                      </div>
+                                      <div className={`text-[8px] font-black uppercase ${member.status === 'credited' ? 'text-emerald-600' : 'text-amber-600'}`}>
+                                        {member.status === 'credited' ? 'In Wallet' : 'Locked'}
+                                      </div>
                                     </div>
                                   </div>
-                                </div>
-                              ))
+                                ))}
+                              </>
                             )}
                           </div>
                         )}
@@ -2349,6 +2424,88 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                       </button>
                     </div>
                   </div>
+
+                  {/* Invited Count & Locked Amount Controls */}
+                  {(() => {
+                    const effectiveInvited = getEffectiveInvitedCount(user, users, 0);
+                    const completedCycles = Math.max(0, Math.floor(Number(user.completedCycles) || 0));
+                    const nextReqInvites = getRequiredInvitesForNextCycle(completedCycles);
+                    const currentLockedAmt = Math.max(0, Number(user.pendingInviteEarnings) || 0);
+                    return (
+                      <div className="bg-amber-50/60 border border-amber-200/70 rounded-xl p-2.5 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[9px] font-black uppercase tracking-wider text-amber-900">
+                          <span>👥 Cycle Reset · Invite & Locked Controls</span>
+                          <span className="bg-white border border-amber-200 px-2 py-0.5 rounded-full text-amber-800">
+                            Cycle #{completedCycles + 1} · Next Reset: {effectiveInvited}/{nextReqInvites} Invites
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {/* Invited Count Adjustment */}
+                          <div className="space-y-1">
+                            <span className="text-[9px] font-bold text-slate-600 block">
+                              Invited Count: <strong className="text-slate-900">{effectiveInvited}</strong>
+                            </span>
+                            <div className="flex gap-1.5">
+                              <input
+                                type="number"
+                                min="1"
+                                placeholder="Qty (e.g. 3)"
+                                value={adjustInviteCounts[user.id] || ''}
+                                onChange={(e) => setAdjustInviteCounts(prev => ({ ...prev, [user.id]: e.target.value }))}
+                                className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-amber-500"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleAdjustUserInvitesSubmit(user.id, true)}
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[10px] uppercase px-2.5 py-1.5 rounded-lg active:scale-95 transition-all whitespace-nowrap cursor-pointer"
+                              >
+                                + Add
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleAdjustUserInvitesSubmit(user.id, false)}
+                                className="bg-rose-600 hover:bg-rose-700 text-white font-black text-[10px] uppercase px-2.5 py-1.5 rounded-lg active:scale-95 transition-all whitespace-nowrap cursor-pointer"
+                              >
+                                -
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Locked Amount Adjustment */}
+                          <div className="space-y-1">
+                            <span className="text-[9px] font-bold text-slate-600 block">
+                              Locked Amount: <strong className="text-amber-900">{formatPrice(currentLockedAmt)}</strong>
+                            </span>
+                            <div className="flex gap-1.5">
+                              <input
+                                type="number"
+                                min="1"
+                                placeholder="ETB (e.g. 500)"
+                                value={adjustLockedAmounts[user.id] || ''}
+                                onChange={(e) => setAdjustLockedAmounts(prev => ({ ...prev, [user.id]: e.target.value }))}
+                                className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-amber-500"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleAdjustUserLockedAmountSubmit(user.id, true)}
+                                className="bg-amber-600 hover:bg-amber-700 text-white font-black text-[10px] uppercase px-2.5 py-1.5 rounded-lg active:scale-95 transition-all whitespace-nowrap cursor-pointer"
+                              >
+                                + Add
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleAdjustUserLockedAmountSubmit(user.id, false)}
+                                className="bg-rose-600 hover:bg-rose-700 text-white font-black text-[10px] uppercase px-2.5 py-1.5 rounded-lg active:scale-95 transition-all whitespace-nowrap cursor-pointer"
+                              >
+                                -
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Change User Password & Adjust Task Stage */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">

@@ -27,7 +27,7 @@ import {
   Share,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { getUserRequiredOrderCount } from '../utils/materialModes';
+import { getUserRequiredOrderCount, generateRandomInvitedMembers } from '../utils/materialModes';
 import { getPlatformEnvironment, isAdminAccountEntity, startWebsiteApkDownload } from '../utils/platform';
 import { getInviteTranslations } from '../utils/inviteTranslations';
 import { getUiTranslations } from '../utils/uiTranslations';
@@ -375,7 +375,56 @@ export const InviteGiftSection: React.FC<InviteGiftSectionProps> = ({ mode = 'al
     }
   };
 
-  const claimedCount = inviteState.claimedRewards.length;
+  const combinedTeamEntries = useMemo(() => {
+    const claimed = inviteState.claimedRewards.map((entry, idx) => ({
+      id: entry.dedupeKey || `claimed-${entry.inviteePhoneKey}-${idx}`,
+      name: entry.inviteeName || it.defaultMemberName,
+      phoneTail: (entry.inviteePhoneKey || '').slice(-4),
+      amount: entry.amount,
+      status: entry.status,
+      createdAt: entry.createdAt,
+    }));
+
+    const adminAdded = Array.isArray(currentUser?.adminInvitedMembers)
+      ? currentUser.adminInvitedMembers.map(m => ({
+          id: m.id,
+          name: m.name || it.defaultMemberName,
+          phoneTail: m.phoneTail || '',
+          amount: Number(m.amount) || INVITE_BONUS_AMOUNT,
+          status: m.status === 'credited' ? ('credited' as const) : ('pending' as const),
+          createdAt: m.createdAt,
+        }))
+      : [];
+
+    const combined = [...claimed, ...adminAdded];
+    const targetCount = Math.max(
+      combined.length,
+      Math.max(0, Math.floor(Number(currentUser?.referralCount) || 0))
+    );
+    if (targetCount > combined.length) {
+      const missing = targetCount - combined.length;
+      const fallbackEntries = generateRandomInvitedMembers(missing, {
+        existingNames: combined.map(e => e.name),
+        amount: INVITE_BONUS_AMOUNT,
+        status: completedOrders >= requiredOrders ? 'credited' : 'pending',
+        seed: currentUser?.id || userPhone || 'gom-team',
+        deterministic: true,
+      });
+      return [...combined, ...fallbackEntries];
+    }
+    return combined;
+  }, [
+    inviteState.claimedRewards,
+    currentUser?.adminInvitedMembers,
+    currentUser?.referralCount,
+    currentUser?.id,
+    userPhone,
+    completedOrders,
+    requiredOrders,
+    it.defaultMemberName,
+  ]);
+
+  const claimedCount = combinedTeamEntries.length;
   const lockedAmount = Math.max(
     inviteState.pendingInviteEarnings,
     Number(currentUser?.pendingInviteEarnings) || 0
@@ -1045,7 +1094,7 @@ export const InviteGiftSection: React.FC<InviteGiftSectionProps> = ({ mode = 'al
                   </div>
                 </div>
 
-                {inviteState.claimedRewards.length === 0 ? (
+                {combinedTeamEntries.length === 0 ? (
                   <div className="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-6 text-center space-y-2">
                     <div className="w-11 h-11 rounded-2xl bg-slate-200/70 text-slate-400 flex items-center justify-center mx-auto">
                       <Users size={20} />
@@ -1068,9 +1117,9 @@ export const InviteGiftSection: React.FC<InviteGiftSectionProps> = ({ mode = 'al
                       )}
                     </div>
 
-                    {inviteState.claimedRewards.map((entry, idx) => {
-                      const phoneTail = (entry.inviteePhoneKey || '').slice(-4);
-                      const initial = (entry.inviteeName || 'M').trim().charAt(0).toUpperCase() || 'M';
+                    {combinedTeamEntries.map((entry, idx) => {
+                      const phoneTail = (entry.phoneTail || '').slice(-4);
+                      const initial = (entry.name || 'M').trim().charAt(0).toUpperCase() || 'M';
                       let dateLabel = '';
                       try {
                         dateLabel = new Date(entry.createdAt).toLocaleDateString(undefined, {
@@ -1085,7 +1134,7 @@ export const InviteGiftSection: React.FC<InviteGiftSectionProps> = ({ mode = 'al
 
                       return (
                         <div
-                          key={entry.dedupeKey || `${entry.inviteePhoneKey}-${idx}`}
+                          key={entry.id || `${entry.phoneTail}-${idx}`}
                           className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 flex items-center justify-between gap-2.5"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -1094,7 +1143,7 @@ export const InviteGiftSection: React.FC<InviteGiftSectionProps> = ({ mode = 'al
                             </div>
                             <div className="min-w-0">
                               <p className="text-xs font-black text-slate-900 truncate">
-                                {entry.inviteeName || it.defaultMemberName}
+                                {entry.name || it.defaultMemberName}
                               </p>
                               <p className="text-[10px] font-semibold text-slate-500 font-mono truncate">
                                 {phoneTail ? `•••${phoneTail}` : it.verifiedMember}

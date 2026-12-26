@@ -35,6 +35,9 @@ import { secureStorage, generateVerificationCode, verifyVerificationCode, genera
 import {
   getUserRequiredOrderCount,
   getUserMinWithdrawETB,
+  getCycleResetEligibility,
+  getEffectiveInvitedCount,
+  generateRandomInvitedMembers,
 } from '../utils/materialModes';
 import {
   activateDevicePasskeyOnDevice,
@@ -46,6 +49,7 @@ import {
 import {
   commitGiftBonusClaim,
   getPendingInviteEarningsForPhone,
+  getUserInviteState,
   releasePendingInviteEarningsForPhone,
 } from '../utils/inviteStorage';
 import { INVITE_BONUS_AMOUNT } from '../utils/inviteGiftCodeEngine';
@@ -285,6 +289,22 @@ export const mergeUserRecords = (primary: User, secondary: User): User => {
       secondary.pendingInviteEarnings || 0,
       getPendingInviteEarningsForPhone(primary.phoneNumber || secondary.phoneNumber || '')
     ),
+    adminInvitedMembers: (() => {
+      const map = new Map<string, NonNullable<User['adminInvitedMembers']>[number]>();
+      for (const m of [...(primary.adminInvitedMembers || []), ...(secondary.adminInvitedMembers || [])]) {
+        if (m && m.id && !map.has(m.id)) {
+          map.set(m.id, m);
+        }
+      }
+      return Array.from(map.values());
+    })(),
+    completedCycles: Math.max(primary.completedCycles || 0, secondary.completedCycles || 0),
+    lastCycleResetAt: (() => {
+      const a = primary.lastCycleResetAt ? Date.parse(primary.lastCycleResetAt) : NaN;
+      const b = secondary.lastCycleResetAt ? Date.parse(secondary.lastCycleResetAt) : NaN;
+      if (!isNaN(a) && !isNaN(b)) return a >= b ? primary.lastCycleResetAt : secondary.lastCycleResetAt;
+      return primary.lastCycleResetAt || secondary.lastCycleResetAt;
+    })(),
     cycleProductOverrides: primary.cycleProductOverrides || secondary.cycleProductOverrides,
     lastOrderCompletedAt: primary.lastOrderCompletedAt || secondary.lastOrderCompletedAt,
     deviceId: primary.deviceId || secondary.deviceId,
@@ -698,6 +718,8 @@ interface AppContextProps {
   adminChangeUserPassword: (userId: string, newPasswordPlain: string) => Promise<{ success: boolean; message: string }>;
   adminDeleteUser: (userId: string) => Promise<{ success: boolean; message: string }>;
   adminUpdateUserStage: (userId: string, newStage: number) => Promise<{ success: boolean; message: string }>;
+  adminAdjustUserInvites: (userId: string, delta: number) => Promise<{ success: boolean; message: string; newCount?: number }>;
+  adminAdjustUserLockedAmount: (userId: string, delta: number) => Promise<{ success: boolean; message: string; newAmount?: number }>;
   adminCreateUser: (phone: string, passwordPlain: string, initialBalance?: number, referralCode?: string, role?: 'admin' | 'user', username?: string) => Promise<{ success: boolean; message: string; user?: User }>;
   isAdminDevice: boolean;
 
@@ -5488,32 +5510,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (nextCompletedOrderIds.length >= requiredOrderCount) {
       const released = await releasePendingInviteEarningsForPhone(currentUser.phoneNumber);
-      if (released.releasedAmount > 0) {
-        releasedInviteAmount = released.releasedAmount;
-        newBalance = Math.round((newBalance + released.releasedAmount) * 100) / 100;
-        newTotalEarnings = Math.round((newTotalEarnings + released.releasedAmount) * 100) / 100;
+      const amountToRelease = Math.max(released.releasedAmount, Number(currentUser.pendingInviteEarnings) || 0);
+      if (amountToRelease > 0) {
+        releasedInviteAmount = amountToRelease;
+        newBalance = Math.round((newBalance + amountToRelease) * 100) / 100;
+        newTotalEarnings = Math.round((newTotalEarnings + amountToRelease) * 100) / 100;
         updatedUser = {
           ...updatedUser,
           walletBalance: newBalance,
           totalEarnings: newTotalEarnings,
           referralCount: (currentUser.referralCount || 0) + released.releasedCount,
-          referralEarnings: Math.round(((currentUser.referralEarnings || 0) + released.releasedAmount) * 100) / 100,
+          referralEarnings: Math.round(((currentUser.referralEarnings || 0) + amountToRelease) * 100) / 100,
           pendingInviteEarnings: 0,
+          adminInvitedMembers: (currentUser.adminInvitedMembers || []).map(m =>
+            m.status === 'pending' ? { ...m, status: 'credited' as const } : m
+          ),
         };
         const inviteReleaseTx: Transaction = {
           id: generateId('INV'),
           userId: currentUser.id,
           userPhone: currentUser.phoneNumber,
           type: 'referral_bonus',
-          amount: released.releasedAmount,
+          amount: amountToRelease,
           status: 'approved',
           createdAt: new Date().toISOString(),
-          description: `Invitation earnings released: +${released.releasedAmount.toLocaleString()} ETB from ${released.releasedCount} invitation(s) added to your wallet after completing all assigned orders.`,
+          description:
+            released.releasedCount > 0
+              ? `Invitation earnings released: +${amountToRelease.toLocaleString()} ETB from ${released.releasedCount} invitation(s) added to your wallet after completing all assigned orders.`
+              : `Locked earnings released: +${amountToRelease.toLocaleString()} ETB added to your wallet after completing all assigned orders.`,
         };
         newTxs.unshift(inviteReleaseTx);
         void sendUniqueAppNotification(`invite-release:${inviteReleaseTx.id}`, {
           title: 'Invitation Earnings Added to Wallet',
-          body: `${released.releasedAmount.toLocaleString()} ETB from your completed invitations has been added to your GOM wallet!`,
+          body: `${amountToRelease.toLocaleString()} ETB from your locked invitation earnings has been added to your GOM wallet!`,
           tag: `invite-release-${inviteReleaseTx.id}`,
         });
       }
@@ -5571,12 +5600,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const resetOrderCycle = async () => {
     if (!currentUser) return { success: false, message: 'No user is currently logged in.' };
     
-    const requiredOrderCount = getUserRequiredOrderCount(currentUser);
-    // Check if they completed all required orders for their active mode/level
-    if ((currentUser.completedOrderIds || []).length < requiredOrderCount) {
-      return { 
-        success: false, 
-        message: `You can only reset the cycle after completing all ${requiredOrderCount} tasks successfully!` 
+    const claimedRewardsCount = getUserInviteState(currentUser.phoneNumber).claimedRewards.length;
+    const eligibility = getCycleResetEligibility(currentUser, users, transactions, claimedRewardsCount);
+    const missing: string[] = [];
+
+    if (!eligibility.ordersCompleted) {
+      missing.push(`complete all ${eligibility.requiredOrders} orders (${eligibility.completedOrders}/${eligibility.requiredOrders})`);
+    }
+    if (!eligibility.hasWithdrawnOnce) {
+      missing.push('withdraw at least 1 time (any amount) in this cycle');
+    }
+    if (!eligibility.invitesMet) {
+      missing.push(`invite at least ${eligibility.requiredInvites} person(s) to start Cycle #${eligibility.nextCycle} (${eligibility.invitedCount}/${eligibility.requiredInvites})`);
+    }
+
+    if (missing.length > 0) {
+      return {
+        success: false,
+        message: `Cannot reset cycle yet. Please ${missing.join(', ')}.`,
       };
     }
 
@@ -5596,10 +5637,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     const updatedCosts = sanitizeProductCosts(rawScaledCosts);
 
+    const nextCompletedCycles = (currentUser.completedCycles || 0) + 1;
     const updatedUser: User = {
       ...currentUser,
       currentOrderIndex: 0,
       completedOrderIds: [],
+      completedCycles: nextCompletedCycles,
+      lastCycleResetAt: new Date().toISOString(),
       cycleProductOverrides: overrides,
       lockedOrderCosts: {}
     };
@@ -5894,6 +5938,117 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setTransactions(updatedTxs);
       localStorage.setItem('gom_transactions', JSON.stringify(updatedTxs));
     }
+  };
+
+  const adminAdjustUserInvites = async (userId: string, delta: number) => {
+    const userToUpdate = users.find(u => u.id === userId);
+    if (!userToUpdate) return { success: false, message: 'User not found.' };
+    const safeDelta = Math.trunc(Number(delta) || 0);
+    if (safeDelta === 0) return { success: false, message: 'Enter a valid number greater than 0.' };
+
+    const claimedRewardsCount = getUserInviteState(userToUpdate.phoneNumber).claimedRewards.length;
+    const baseCount = safeDelta > 0
+      ? getEffectiveInvitedCount(userToUpdate, users, claimedRewardsCount)
+      : Math.max(0, Math.floor(Number(userToUpdate.referralCount) || 0));
+    const newCount = Math.max(0, baseCount + safeDelta);
+
+    const existingMembers = Array.isArray(userToUpdate.adminInvitedMembers)
+      ? userToUpdate.adminInvitedMembers
+      : [];
+    const requiredOrders = getUserRequiredOrderCount(userToUpdate);
+    const hasFinishedOrders = (userToUpdate.completedOrderIds || []).length >= requiredOrders;
+
+    let nextMembers = existingMembers;
+    if (safeDelta > 0) {
+      const generated = generateRandomInvitedMembers(safeDelta, {
+        existingNames: existingMembers.map(m => m.name),
+        amount: INVITE_BONUS_AMOUNT,
+        status: hasFinishedOrders ? 'credited' : 'pending',
+      });
+      nextMembers = [...generated, ...existingMembers];
+    } else {
+      const removeCount = Math.min(existingMembers.length, Math.abs(safeDelta));
+      nextMembers = existingMembers.slice(removeCount);
+    }
+
+    const updatedUser: User = {
+      ...userToUpdate,
+      referralCount: newCount,
+      adminInvitedMembers: nextMembers,
+    };
+
+    const updatedUsers = users.map(u => u.id === userId ? updatedUser : u);
+    setUsers(updatedUsers);
+    localStorage.setItem('gom_users', JSON.stringify(updatedUsers));
+    if (currentUser && currentUser.id === userId) {
+      setCurrentUser(updatedUser);
+    }
+
+    try {
+      await fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatedUser)
+      });
+      await logAudit(
+        'ADMIN',
+        'ADMIN',
+        'ADJUST_INVITES',
+        `Admin ${safeDelta >= 0 ? 'added' : 'reduced'} ${Math.abs(safeDelta)} invited count for ${userToUpdate.phoneNumber} (${userId}). New count: ${newCount}.`
+      );
+    } catch (e) {
+      console.error('Error syncing invited count adjustment:', e);
+    }
+
+    return {
+      success: true,
+      newCount,
+      message: `Invited count updated to ${newCount}.`,
+    };
+  };
+
+  const adminAdjustUserLockedAmount = async (userId: string, delta: number) => {
+    const userToUpdate = users.find(u => u.id === userId);
+    if (!userToUpdate) return { success: false, message: 'User not found.' };
+    const safeDelta = Number(delta) || 0;
+    if (safeDelta === 0) return { success: false, message: 'Enter a valid amount greater than 0.' };
+
+    const currentLocked = Math.max(0, Number(userToUpdate.pendingInviteEarnings) || 0);
+    const newAmount = Math.max(0, Math.round((currentLocked + safeDelta) * 100) / 100);
+
+    const updatedUser: User = {
+      ...userToUpdate,
+      pendingInviteEarnings: newAmount,
+    };
+
+    const updatedUsers = users.map(u => u.id === userId ? updatedUser : u);
+    setUsers(updatedUsers);
+    localStorage.setItem('gom_users', JSON.stringify(updatedUsers));
+    if (currentUser && currentUser.id === userId) {
+      setCurrentUser(updatedUser);
+    }
+
+    try {
+      await fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatedUser)
+      });
+      await logAudit(
+        'ADMIN',
+        'ADMIN',
+        'ADJUST_LOCKED_AMOUNT',
+        `Admin ${safeDelta >= 0 ? 'added' : 'reduced'} ${Math.abs(safeDelta)} ETB locked amount for ${userToUpdate.phoneNumber} (${userId}). New locked amount: ${newAmount} ETB.`
+      );
+    } catch (e) {
+      console.error('Error syncing locked amount adjustment:', e);
+    }
+
+    return {
+      success: true,
+      newAmount,
+      message: `Locked amount updated to ${newAmount.toLocaleString()} ETB.`,
+    };
   };
 
   const addRechargeAccount = async (bank: string, accName: string, accNo: string) => {
@@ -7113,6 +7268,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       adminChangeUserPassword,
       adminDeleteUser,
       adminUpdateUserStage,
+      adminAdjustUserInvites,
+      adminAdjustUserLockedAmount,
       adminCreateUser,
       isAdminDevice,
       usedCodes,
