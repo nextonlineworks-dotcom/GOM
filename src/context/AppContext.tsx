@@ -28,7 +28,12 @@ import {
   INITIAL_PRODUCTS_RAW, 
   INITIAL_ANNOUNCEMENTS, 
   INITIAL_USERS,
-  ALTERNATIVE_PRODUCTS_POOLS
+  ALTERNATIVE_PRODUCTS_POOLS,
+  buildMarketplacePurchaseUrl,
+  ORDER_DEFAULT_MARKETPLACES,
+  findMarketProductForCost,
+  ORDER_RECHARGE_RANGES,
+  computeOrderRechargeForProduct
 } from '../utils/mockData';
 import { Language } from '../utils/translations';
 import { secureStorage, generateVerificationCode, verifyVerificationCode, generateSignedUnlockCode, verifySignedUnlockCode } from '../utils/crypto';
@@ -124,16 +129,18 @@ export const isSamePhone = (phoneA: string, phoneB: string): boolean => {
 };
 
 export function generateUniqueProductOverrides(
-  prevOverrides?: { id: number; productName: string; productImage: string }[]
-): { id: number; productName: string; productImage: string }[] {
-  const overrides: { id: number; productName: string; productImage: string }[] = [];
+  prevOverrides?: { id: number; productName: string; productImage: string; marketplace?: string; purchaseUrl?: string }[]
+): { id: number; productName: string; productImage: string; marketplace?: string; purchaseUrl?: string }[] {
+  const overrides: { id: number; productName: string; productImage: string; marketplace?: string; purchaseUrl?: string }[] = [];
   const usedImages = new Set<string>();
 
   for (let id = 1; id <= 10; id++) {
     const pool = ALTERNATIVE_PRODUCTS_POOLS[id] || [];
     const baseProd = INITIAL_PRODUCTS_RAW.find(p => p.id === id) || {
       productName: `Order Product ${id}`,
-      productImage: ''
+      productImage: '',
+      marketplace: ORDER_DEFAULT_MARKETPLACES[id] || 'Amazon',
+      purchaseUrl: ''
     };
 
     const prevOverride = prevOverrides?.find(o => o.id === id);
@@ -155,13 +162,17 @@ export function generateUniqueProductOverrides(
 
     const randomIndex = Math.floor(Math.random() * candidates.length);
     const selected = candidates[randomIndex];
+    const market = selected.marketplace || ORDER_DEFAULT_MARKETPLACES[id] || 'Amazon';
+    const buyUrl = selected.purchaseUrl || buildMarketplacePurchaseUrl(selected.productName, market);
     if (selected.productImage) {
       usedImages.add(selected.productImage);
     }
     overrides.push({
       id,
       productName: selected.productName,
-      productImage: selected.productImage
+      productImage: selected.productImage,
+      marketplace: market,
+      purchaseUrl: buyUrl,
     });
   }
 
@@ -172,7 +183,7 @@ export function sanitizeUserOverrides(user: User): User {
   if (!user) return user;
   const currentOverrides = user.cycleProductOverrides || [];
   const usedImages = new Set<string>();
-  const sanitizedOverrides: { id: number; productName: string; productImage: string }[] = [];
+  const sanitizedOverrides: { id: number; productName: string; productImage: string; marketplace?: string; purchaseUrl?: string }[] = [];
   let hasChange = false;
 
   for (let id = 1; id <= 10; id++) {
@@ -180,23 +191,45 @@ export function sanitizeUserOverrides(user: User): User {
     const pool = ALTERNATIVE_PRODUCTS_POOLS[id] || [];
     const baseProd = INITIAL_PRODUCTS_RAW.find(p => p.id === id) || {
       productName: `Order Product ${id}`,
-      productImage: ''
+      productImage: '',
+      marketplace: ORDER_DEFAULT_MARKETPLACES[id] || 'Amazon',
+      purchaseUrl: ''
     };
 
-    let pName = existing?.productName || baseProd.productName;
-    let pImg = existing?.productImage || baseProd.productImage;
+    const matchedRealItem = existing
+      ? pool.find(item => item.productName === existing.productName)
+        || (baseProd.productName === existing.productName ? baseProd : undefined)
+      : undefined;
 
-    // Detect duplicates, missing images, or legacy duplicated photo-1451187580459-43490279c0fa on order 14
-    const isBadOrDuplicate = !pImg || usedImages.has(pImg) || (id === 14 && pImg.includes('photo-1451187580459-43490279c0fa'));
+    let pName = matchedRealItem ? matchedRealItem.productName : baseProd.productName;
+    let pImg = matchedRealItem ? matchedRealItem.productImage : baseProd.productImage;
+    let pMarket = matchedRealItem?.marketplace || baseProd.marketplace || ORDER_DEFAULT_MARKETPLACES[id] || 'Amazon';
+    let pUrl = matchedRealItem?.purchaseUrl || baseProd.purchaseUrl || buildMarketplacePurchaseUrl(pName, pMarket);
+
+    // Upgrade legacy/non-market items, outdated URLs, duplicates, or missing images automatically
+    const isBadOrDuplicate =
+      !matchedRealItem ||
+      !existing?.purchaseUrl ||
+      existing?.purchaseUrl !== pUrl ||
+      !existing?.marketplace ||
+      !pImg ||
+      usedImages.has(pImg) ||
+      (id === 14 && pImg.includes('photo-1451187580459-43490279c0fa'));
 
     if (isBadOrDuplicate) {
       hasChange = true;
-      const unusedCandidate = pool.find(item => item.productImage && !usedImages.has(item.productImage)) 
-        || (!usedImages.has(baseProd.productImage) ? baseProd : pool[0]);
-      
+      const unusedCandidate =
+        (matchedRealItem && matchedRealItem.productImage && !usedImages.has(matchedRealItem.productImage)
+          ? matchedRealItem
+          : undefined) ||
+        pool.find(item => item.productImage && !usedImages.has(item.productImage)) ||
+        (!usedImages.has(baseProd.productImage) ? baseProd : pool[0]);
+
       if (unusedCandidate) {
         pName = unusedCandidate.productName;
         pImg = unusedCandidate.productImage;
+        pMarket = unusedCandidate.marketplace || ORDER_DEFAULT_MARKETPLACES[id] || 'Amazon';
+        pUrl = unusedCandidate.purchaseUrl || buildMarketplacePurchaseUrl(pName, pMarket);
       }
     }
 
@@ -206,7 +239,9 @@ export function sanitizeUserOverrides(user: User): User {
     sanitizedOverrides.push({
       id,
       productName: pName,
-      productImage: pImg
+      productImage: pImg,
+      marketplace: pMarket,
+      purchaseUrl: pUrl,
     });
   }
 
@@ -416,7 +451,8 @@ const getOrCreateDeviceId = (): string => {
 export const getSimulatedCostAndBalanceForUser = (
   userId: string,
   productCosts: { id: number; baseCost: number; rewardMultiplier: number }[],
-  userLockedCosts?: { [key: number]: LockedOrderData }
+  userLockedCosts?: { [key: number]: LockedOrderData },
+  userProductOverrides?: { id: number; productName: string; productImage: string }[]
 ) => {
   const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -426,13 +462,13 @@ export const getSimulatedCostAndBalanceForUser = (
   const simulatedRequiredRecharges: { [key: number]: number } = {};
   const simulatedWalletsBefore: { [key: number]: number } = {};
 
-  const recharges: { [key: number]: number } = {
-    1: 250,
-    3: 1050,
-    6: 2947,
-    9: 10600,
-    10: 29723
-  };
+  let userSeed = 0;
+  const uid = String(userId || 'default');
+  for (let i = 0; i < uid.length; i++) {
+    userSeed = (userSeed << 5) - userSeed + uid.charCodeAt(i);
+    userSeed |= 0;
+  }
+  userSeed = Math.abs(userSeed);
 
   // Total cycle earnings: 1200+2400+5200+8500+12800+19500+27600+38900+52400+85000 = 253,500 ETB (> 250,000 ETB)
   const baseTargetRewards: { [key: number]: number } = {
@@ -451,7 +487,11 @@ export const getSimulatedCostAndBalanceForUser = (
   let currentWallet = 1500;
 
   for (let k = 1; k <= 10; k++) {
-    const isRechargeOrder = recharges[k] !== undefined;
+    const isRechargeOrder = ORDER_RECHARGE_RANGES[k] !== undefined;
+    const assignedOverride = userProductOverrides?.find(o => o.id === k);
+    const dynamicRecharge = isRechargeOrder
+      ? computeOrderRechargeForProduct(k, currentWallet, assignedOverride, userSeed)
+      : 0;
     const existingLock = userLockedCosts ? userLockedCosts[k] : undefined;
 
     let materialCost = 0;
@@ -462,17 +502,16 @@ export const getSimulatedCostAndBalanceForUser = (
     if (existingLock && existingLock.materialCost !== undefined && existingLock.materialCost > 0) {
       materialCost = existingLock.materialCost;
       reward = existingLock.reward;
-      requiredRecharge = existingLock.requiredRecharge ?? (isRechargeOrder ? recharges[k] : 0);
+      requiredRecharge = existingLock.requiredRecharge ?? dynamicRecharge;
       walletBefore = existingLock.walletBefore ?? currentWallet;
     } else {
       walletBefore = currentWallet;
       if (isRechargeOrder) {
-        requiredRecharge = recharges[k];
+        requiredRecharge = dynamicRecharge;
         materialCost = r2(walletBefore + requiredRecharge);
       } else {
         requiredRecharge = 0;
-        const offset = 3.50;
-        materialCost = r2(Math.max(10, walletBefore - offset));
+        materialCost = r2(Math.max(10, walletBefore));
       }
 
       const prevReward = k > 1 ? simulatedRewards[k - 1] : 0;
@@ -747,7 +786,7 @@ export const useApp = () => {
 // Exchange rates and symbols relative to ETB (Base currency)
 export const EXCHANGE_RATES: Record<Currency, number> = {
   ETB: 1,
-  USD: 196,     // 1 USD = 196 ETB
+  USD: 162.13,  // 1 USD = 162.13 ETB
   EUR: 213,     // 1 EUR = 213 ETB
   CNY: 27,      // 1 CNY = 27 ETB
   SAR: 52.2,    // 1 SAR = 52.2 ETB
@@ -827,8 +866,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } else {
         updated = sanitizeUserOverrides(updated);
       }
+      // One-time cleanup: reset stale legacy 1,000,000 admin cache to 1,500 ETB
+      if (
+        (updated.id === 'GOM-ADMIN' || isSamePhone(updated.phoneNumber, '0926193920')) &&
+        localStorage.getItem('gom_admin_1500_migrated_v1') !== '1' &&
+        Number(updated.walletBalance || 0) >= 900000
+      ) {
+        updated.walletBalance = 1500;
+        updated.welcomeBonus = 1500;
+      }
       return updated;
     });
+    if (localStorage.getItem('gom_admin_1500_migrated_v1') !== '1') {
+      try {
+        localStorage.setItem('gom_admin_1500_migrated_v1', '1');
+        localStorage.setItem('gom_users', JSON.stringify(completedList));
+        const rawCur = localStorage.getItem('gom_current_user');
+        if (rawCur) {
+          const parsedCur = JSON.parse(rawCur);
+          if (
+            (parsedCur.id === 'GOM-ADMIN' || isSamePhone(parsedCur.phoneNumber, '0926193920')) &&
+            Number(parsedCur.walletBalance || 0) >= 900000
+          ) {
+            parsedCur.walletBalance = 1500;
+            parsedCur.welcomeBonus = 1500;
+            localStorage.setItem('gom_current_user', JSON.stringify(parsedCur));
+          }
+        }
+        const rawSaved = localStorage.getItem('gom_saved_accounts');
+        if (rawSaved) {
+          const parsedSaved = JSON.parse(rawSaved);
+          if (Array.isArray(parsedSaved)) {
+            const fixedSaved = parsedSaved.map((a: any) =>
+              (a.id === 'GOM-ADMIN' || isSamePhone(a.phoneNumber, '0926193920')) && Number(a.walletBalance || 0) >= 900000
+                ? { ...a, walletBalance: 1500, welcomeBonus: 1500 }
+                : a
+            );
+            localStorage.setItem('gom_saved_accounts', JSON.stringify(fixedSaved));
+          }
+        }
+      } catch (e) {}
+    }
     return deduplicateUsers(completedList);
   });
 
@@ -1401,7 +1479,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               if (lu) {
                 return {
                   ...su,
-                  walletBalance: Math.max(Number(lu.walletBalance || 0), Number(su.walletBalance || 0)),
+                  walletBalance: Number(su.walletBalance ?? lu.walletBalance ?? 0),
                   completedOrderIds: Array.from(new Set([...(lu.completedOrderIds || []), ...(su.completedOrderIds || [])])).sort((a, b) => a - b),
                   onboardingCompleted: lu.onboardingCompleted === false && su.onboardingCompleted !== true
                     ? false
@@ -1438,7 +1516,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             const updated = {
               ...prev,
               ...match,
-              walletBalance: Math.max(Number(prev.walletBalance || 0), Number(match.walletBalance || 0)),
+              walletBalance: Number(match.walletBalance ?? prev.walletBalance ?? 0),
               completedOrderIds: Array.from(new Set([...(prev.completedOrderIds || []), ...(match.completedOrderIds || [])])).sort((a, b) => a - b),
               onboardingCompleted: prev.onboardingCompleted === false && match.onboardingCompleted !== true
                 ? false
@@ -1856,7 +1934,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const simulation = getSimulatedCostAndBalanceForUser(
       currentUser.id,
       productCosts,
-      currentUser.lockedOrderCosts
+      currentUser.lockedOrderCosts,
+      currentUser.cycleProductOverrides
     );
 
     const { simulatedCosts, simulatedRewards } = simulation;
@@ -1885,22 +1964,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const r2 = (n: number) => Math.round(n * 100) / 100;
-      const rechargesMap: { [key: number]: number } = { 1: 250, 3: 1050, 6: 2947, 9: 10600, 10: 29723 };
-      const isRechargeOrder = rechargesMap[orderId] !== undefined;
+      const isRechargeOrder = ORDER_RECHARGE_RANGES[orderId] !== undefined;
+      const orderOverrideForPrice = currentUser.cycleProductOverrides?.find(o => o.id === orderId);
 
       // Use locked cost if order was already generated, or generate ONCE when it becomes active
       let lockedObj = (newlyLockedCosts && newlyLockedCosts[orderId]) || existingLockedCosts[orderId];
 
       if (!lockedObj && (status === 'available' || status === 'in_cart')) {
-        // Order generated for the FIRST time! Calculate material cost & reward once and lock them.
+        // Order generated for the FIRST time! Derive exact cost & recharge from the user's assigned real-market product.
         const walletBefore = currentUser.walletBalance;
-        const requiredRecharge = isRechargeOrder ? rechargesMap[orderId] : 0;
+        const requiredRecharge = isRechargeOrder
+          ? computeOrderRechargeForProduct(orderId, walletBefore, orderOverrideForPrice, userSeed)
+          : 0;
 
         let cost = 0;
         if (isRechargeOrder) {
           cost = r2(walletBefore + requiredRecharge);
         } else {
-          cost = r2(Math.max(10, walletBefore - 3.50));
+          cost = r2(Math.max(10, walletBefore));
         }
 
         // Total cycle earnings: 253,500 ETB (> 250,000 ETB)
@@ -1935,19 +2016,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const minRechargeRequired = r2(Math.max(0, cost - currentUser.walletBalance));
 
       const override = currentUser.cycleProductOverrides?.find(o => o.id === rawProd.id);
-      
+      const baseCatalogItem = INITIAL_PRODUCTS_RAW.find(p => p.id === rawProd.id);
       const pool = ALTERNATIVE_PRODUCTS_POOLS[rawProd.id] || [];
       let stableProduct = {
-        productName: INITIAL_PRODUCTS_RAW.find(p => p.id === rawProd.id)?.productName || `Premium Order Product ${rawProd.id}`,
-        productImage: INITIAL_PRODUCTS_RAW.find(p => p.id === rawProd.id)?.productImage || ""
+        productName: baseCatalogItem?.productName || `Order Product ${rawProd.id}`,
+        productImage: baseCatalogItem?.productImage || "",
+        marketplace: baseCatalogItem?.marketplace || ORDER_DEFAULT_MARKETPLACES[rawProd.id] || "Amazon",
+        purchaseUrl: baseCatalogItem?.purchaseUrl || ""
       };
       if (pool && pool.length > 0) {
         const stableIndex = (userSeed + rawProd.id) % pool.length;
         stableProduct = pool[stableIndex];
       }
 
+      const matchedPoolOverride = override
+        ? pool.find(item => item.productName === override.productName)
+        : undefined;
+
       let productName = override ? override.productName : stableProduct.productName;
       let productImage = override ? override.productImage : stableProduct.productImage;
+      let marketplace =
+        override?.marketplace ||
+        matchedPoolOverride?.marketplace ||
+        stableProduct.marketplace ||
+        ORDER_DEFAULT_MARKETPLACES[rawProd.id] ||
+        'Amazon';
+      let purchaseUrl =
+        override?.purchaseUrl ||
+        matchedPoolOverride?.purchaseUrl ||
+        buildMarketplacePurchaseUrl(productName, marketplace);
+
+      // Dynamically match the assigned real-market item to the order's actual ETB cost tier
+      const matchedByCost = findMarketProductForCost(
+        cost,
+        orderId,
+        { productName, productImage, marketplace, purchaseUrl },
+        usedOrderImages,
+        userSeed
+      );
+      productName = matchedByCost.productName;
+      productImage = matchedByCost.productImage;
+      marketplace = matchedByCost.marketplace;
+      purchaseUrl = matchedByCost.purchaseUrl;
 
       // STRICT UNIQUENESS GUARANTEE: Never duplicate material image across different orders
       if (!productImage || usedOrderImages.has(productImage) || (rawProd.id === 14 && productImage.includes('photo-1451187580459-43490279c0fa'))) {
@@ -1957,6 +2067,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (uniqueCandidate) {
           productName = uniqueCandidate.productName;
           productImage = uniqueCandidate.productImage;
+          marketplace = ('marketplace' in uniqueCandidate && uniqueCandidate.marketplace)
+            ? uniqueCandidate.marketplace
+            : (ORDER_DEFAULT_MARKETPLACES[rawProd.id] || 'Amazon');
+          purchaseUrl = ('purchaseUrl' in uniqueCandidate && uniqueCandidate.purchaseUrl)
+            ? uniqueCandidate.purchaseUrl
+            : buildMarketplacePurchaseUrl(productName, marketplace);
         }
       }
       if (productImage) {
@@ -1970,7 +2086,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         materialCost: cost,
         reward,
         minRechargeRequired,
-        status
+        status,
+        marketplace,
+        purchaseUrl
       };
     });
 
@@ -2713,8 +2831,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         id: "GOM-ADMIN",
         phoneNumber: "0926193920",
         passwordHash: "f8f9725132be290e73481fe48708437e40ef7a5c59b7d718fdffb11ab081f8d7",
-        walletBalance: 1000000,
-        welcomeBonus: 0,
+        walletBalance: 1500,
+        welcomeBonus: 1500,
         totalEarnings: 0,
         role: "admin",
         createdAt: new Date().toISOString(),

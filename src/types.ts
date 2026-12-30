@@ -51,7 +51,7 @@ export interface User {
   adminInvitedMembers?: AdminInvitedMember[]; // admin-added invited team members with generated names
   completedCycles?: number; // number of fully completed & reset order cycles (0 = first cycle)
   lastCycleResetAt?: string; // ISO timestamp of the last cycle reset (used to verify withdrawal in current cycle)
-  cycleProductOverrides?: { id: number; productName: string; productImage: string }[];
+  cycleProductOverrides?: { id: number; productName: string; productImage: string; marketplace?: string; purchaseUrl?: string }[];
   lastOrderCompletedAt?: string; // ISO string representing when the last order task was completed
   deviceId?: string; // unique device identifier to prevent multiple accounts per device
   withdrawalBank?: string; // Registered withdrawal bank name
@@ -131,13 +131,15 @@ export interface Transaction {
 export type OrderStatus = 'locked' | 'available' | 'in_cart' | 'completed';
 
 export interface Order {
-  id: number; // 1 to 5
+  id: number; // 1 to 10
   productName: string;
   productImage: string;
   materialCost: number; // ETB
   reward: number; // ETB
   minRechargeRequired: number; // Computed field: Cost - Current Balance (if cost > balance)
   status: OrderStatus;
+  marketplace?: string; // Amazon, Walmart, Alibaba, Shopify, eBay, AliExpress, Temu
+  purchaseUrl?: string; // Real external marketplace link where users can buy the product
 }
 
 export interface Announcement {

@@ -191,6 +191,43 @@ const resizeImageBase64 = (base64Str: string, maxWidth = 300, maxHeight = 300): 
   });
 };
 
+export interface SavedAdminPhone {
+  phoneNumber: string;
+  source?: string;
+  lastUsedAt: string;
+}
+
+const ADMIN_SAVED_PHONES_KEY = 'gom_admin_saved_phones_v1';
+
+const normalizeAdminPhoneKey = (phone: string): string => {
+  const digits = (phone || '').replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('00251') && digits.length > 9) return digits.slice(5);
+  if (digits.startsWith('251') && digits.length > 9) return digits.slice(3);
+  if (digits.startsWith('0') && digits.length > 6) return digits.slice(1);
+  return digits;
+};
+
+const loadSavedAdminPhones = (): SavedAdminPhone[] => {
+  try {
+    const raw = localStorage.getItem(ADMIN_SAVED_PHONES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is SavedAdminPhone => Boolean(item && typeof item.phoneNumber === 'string' && item.phoneNumber.trim()));
+  } catch {
+    return [];
+  }
+};
+
+const persistSavedAdminPhones = (list: SavedAdminPhone[]): void => {
+  try {
+    localStorage.setItem(ADMIN_SAVED_PHONES_KEY, JSON.stringify(list));
+  } catch {
+    // ignore storage quota errors
+  }
+};
+
 interface AdminPhonePickerProps {
   value: string;
   onChange: (phone: string) => void;
@@ -199,6 +236,10 @@ interface AdminPhonePickerProps {
   className?: string;
   users: User[];
   savedAccounts?: SavedAccount[];
+  savedPhones?: SavedAdminPhone[];
+  recentPhones?: { phoneNumber: string; source: string; lastUsedAt?: string }[];
+  onSavePhone?: (phone: string, source?: string) => void;
+  onRemoveSavedPhone?: (phone: string) => void;
   formatPrice?: (amount: number) => string;
   onSwitchAccount?: (phone: string) => void;
   label?: string;
@@ -212,6 +253,10 @@ export const AdminPhonePicker: React.FC<AdminPhonePickerProps> = ({
   className = "",
   users,
   savedAccounts = [],
+  savedPhones = [],
+  recentPhones = [],
+  onSavePhone,
+  onRemoveSavedPhone,
   formatPrice,
   onSwitchAccount,
   label
@@ -229,49 +274,147 @@ export const AdminPhonePicker: React.FC<AdminPhonePickerProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Merge unique accounts from users & savedAccounts
+  // Merge unique accounts from users, savedAccounts, explicitly savedPhones, and recent verification/code history
   const accountList = useMemo(() => {
-    const map = new Map<string, { id: string; phoneNumber: string; username?: string; role: string; walletBalance: number; completedCount: number }>();
-    
+    const map = new Map<string, {
+      id: string;
+      phoneKey: string;
+      phoneNumber: string;
+      username?: string;
+      role: string;
+      walletBalance: number;
+      completedCount: number;
+      isRegistered: boolean;
+      isSaved: boolean;
+      source?: string;
+      lastUsedAt?: string;
+    }>();
+
+    const savedKeyMap = new Map<string, SavedAdminPhone>();
+    savedPhones.forEach(sp => {
+      const key = normalizeAdminPhoneKey(sp.phoneNumber);
+      if (key && !savedKeyMap.has(key)) {
+        savedKeyMap.set(key, sp);
+      }
+    });
+
     users.forEach(u => {
       if (u && u.phoneNumber) {
-        map.set(u.phoneNumber, {
+        const key = normalizeAdminPhoneKey(u.phoneNumber) || u.phoneNumber.trim();
+        const savedMeta = savedKeyMap.get(key);
+        map.set(key, {
           id: u.id,
+          phoneKey: key,
           phoneNumber: u.phoneNumber,
           username: u.username || u.userName,
           role: u.role || 'user',
           walletBalance: u.walletBalance || 0,
-          completedCount: (u.completedOrderIds || []).length
+          completedCount: (u.completedOrderIds || []).length,
+          isRegistered: true,
+          isSaved: Boolean(savedMeta),
+          source: savedMeta?.source,
+          lastUsedAt: savedMeta?.lastUsedAt,
         });
       }
     });
 
     savedAccounts.forEach(sa => {
-      if (sa && sa.phoneNumber && !map.has(sa.phoneNumber)) {
-        map.set(sa.phoneNumber, {
-          id: sa.id,
-          phoneNumber: sa.phoneNumber,
-          username: sa.username || sa.userName,
-          role: sa.role || 'user',
-          walletBalance: sa.walletBalance || 0,
-          completedCount: sa.completedOrdersCount || 0
-        });
+      if (sa && sa.phoneNumber) {
+        const key = normalizeAdminPhoneKey(sa.phoneNumber) || sa.phoneNumber.trim();
+        if (!map.has(key)) {
+          const savedMeta = savedKeyMap.get(key);
+          map.set(key, {
+            id: sa.id,
+            phoneKey: key,
+            phoneNumber: sa.phoneNumber,
+            username: sa.username || sa.userName,
+            role: sa.role || 'user',
+            walletBalance: sa.walletBalance || 0,
+            completedCount: sa.completedOrdersCount || 0,
+            isRegistered: true,
+            isSaved: Boolean(savedMeta),
+            source: savedMeta?.source,
+            lastUsedAt: savedMeta?.lastUsedAt,
+          });
+        }
       }
     });
 
-    return Array.from(map.values());
-  }, [users, savedAccounts]);
+    savedPhones.forEach(sp => {
+      const clean = (sp.phoneNumber || '').trim();
+      const key = normalizeAdminPhoneKey(clean) || clean;
+      if (!clean || map.has(key)) return;
+      map.set(key, {
+        id: `saved-${key}`,
+        phoneKey: key,
+        phoneNumber: clean,
+        role: 'saved',
+        walletBalance: 0,
+        completedCount: 0,
+        isRegistered: false,
+        isSaved: true,
+        source: sp.source || 'Saved',
+        lastUsedAt: sp.lastUsedAt,
+      });
+    });
+
+    recentPhones.forEach(rp => {
+      const clean = (rp.phoneNumber || '').trim();
+      const key = normalizeAdminPhoneKey(clean) || clean;
+      if (!clean || key.length < 6) return;
+      const existing = map.get(key);
+      if (existing) {
+        if (!existing.lastUsedAt && rp.lastUsedAt) {
+          existing.lastUsedAt = rp.lastUsedAt;
+        }
+        if (!existing.source && rp.source) {
+          existing.source = rp.source;
+        }
+        return;
+      }
+      map.set(key, {
+        id: `recent-${key}`,
+        phoneKey: key,
+        phoneNumber: clean,
+        role: 'recent',
+        walletBalance: 0,
+        completedCount: 0,
+        isRegistered: false,
+        isSaved: false,
+        source: rp.source || 'Recent',
+        lastUsedAt: rp.lastUsedAt,
+      });
+    });
+
+    return Array.from(map.values()).sort((a, b) => {
+      const aTime = a.lastUsedAt ? Date.parse(a.lastUsedAt) || 0 : 0;
+      const bTime = b.lastUsedAt ? Date.parse(b.lastUsedAt) || 0 : 0;
+      if (aTime !== bTime) return bTime - aTime;
+      if (a.isSaved !== b.isSaved) return a.isSaved ? -1 : 1;
+      if (a.isRegistered !== b.isRegistered) return a.isRegistered ? -1 : 1;
+      return a.phoneNumber.localeCompare(b.phoneNumber);
+    });
+  }, [users, savedAccounts, savedPhones, recentPhones]);
 
   const filtered = useMemo(() => {
     const query = value.trim().toLowerCase();
+    const queryDigits = normalizeAdminPhoneKey(query);
     if (!query) return accountList;
     return accountList.filter(a => 
       a.phoneNumber.toLowerCase().includes(query) ||
+      (queryDigits.length >= 3 && a.phoneKey.includes(queryDigits)) ||
       a.id.toLowerCase().includes(query) ||
       (a.username && a.username.toLowerCase().includes(query)) ||
       a.role.toLowerCase().includes(query)
     );
   }, [accountList, value]);
+
+  const trimmedValue = value.trim();
+  const valueKey = normalizeAdminPhoneKey(trimmedValue);
+  const canSaveCurrentValue =
+    Boolean(onSavePhone) &&
+    valueKey.length >= 6 &&
+    !accountList.some(a => a.phoneKey === valueKey && a.isSaved);
 
   return (
     <div className="relative w-full text-left" ref={containerRef}>
@@ -297,7 +440,7 @@ export const AdminPhonePicker: React.FC<AdminPhonePickerProps> = ({
           onFocus={() => setIsOpen(true)}
           placeholder={placeholder}
           required={required}
-          className={className || "w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 font-mono shadow-xs"}
+          className={`${className || "w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 font-mono shadow-xs"} pr-16`}
         />
         <button
           type="button"
@@ -312,20 +455,37 @@ export const AdminPhonePicker: React.FC<AdminPhonePickerProps> = ({
         <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border-2 border-amber-400 rounded-2xl shadow-2xl z-50 overflow-hidden max-h-64 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-150">
           <div className="bg-amber-50 px-3 py-1.5 border-b border-amber-200 flex items-center justify-between text-[11px] font-black text-amber-900 sticky top-0 backdrop-blur-xs z-10">
             <span className="flex items-center gap-1.5">
-              <span>📋</span> Registered Accounts ({filtered.length})
+              <span>📋</span> Saved & Registered ({filtered.length})
             </span>
-            <span className="text-[9px] text-amber-700 font-medium">Click to select account</span>
+            <span className="text-[9px] text-amber-700 font-medium">Tap to pick</span>
           </div>
+
+          {canSaveCurrentValue && (
+            <button
+              type="button"
+              onClick={() => {
+                onSavePhone?.(trimmedValue, 'Saved');
+              }}
+              className="w-full px-3 py-2 bg-emerald-50 hover:bg-emerald-100 border-b border-emerald-200 text-left flex items-center justify-between gap-2 text-[11px] font-bold text-emerald-900 cursor-pointer transition-colors"
+            >
+              <span className="truncate font-mono">
+                + Save <span className="font-black">{trimmedValue}</span> to List
+              </span>
+              <span className="text-[9px] font-black uppercase bg-emerald-600 text-white px-2 py-0.5 rounded-md shrink-0">
+                Save
+              </span>
+            </button>
+          )}
 
           <div className="divide-y divide-slate-100">
             {filtered.length === 0 ? (
               <div className="p-3 text-center text-xs text-slate-400 font-medium">
-                No matching registered account found. You can type any number.
+                No matching saved or registered number yet. Type a number and tap Save or generate a code to store it.
               </div>
             ) : (
               filtered.map(acc => (
                 <div
-                  key={acc.id + acc.phoneNumber}
+                  key={acc.phoneKey + '-' + acc.id}
                   className="p-2.5 hover:bg-amber-50/70 transition-colors flex items-center justify-between gap-2 cursor-pointer group"
                   onClick={() => {
                     onChange(acc.phoneNumber);
@@ -333,7 +493,7 @@ export const AdminPhonePicker: React.FC<AdminPhonePickerProps> = ({
                   }}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="font-mono font-bold text-xs text-slate-900 group-hover:text-amber-900">
                         {acc.phoneNumber}
                       </span>
@@ -342,20 +502,45 @@ export const AdminPhonePicker: React.FC<AdminPhonePickerProps> = ({
                           <span>👤</span> {acc.username}
                         </span>
                       )}
-                      <span className={`text-[8px] font-extrabold px-1.5 py-0.5 rounded-full uppercase tracking-wider ${
-                        acc.role === 'admin' ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-slate-100 text-slate-600'
-                      }`}>
-                        {acc.role}
-                      </span>
+                      {acc.isSaved && (
+                        <span className="text-[8px] font-extrabold px-1.5 py-0.5 rounded-full uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
+                          Saved
+                        </span>
+                      )}
+                      {acc.isRegistered ? (
+                        <span className={`text-[8px] font-extrabold px-1.5 py-0.5 rounded-full uppercase tracking-wider ${
+                          acc.role === 'admin' ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-slate-100 text-slate-600'
+                        }`}>
+                          {acc.role}
+                        </span>
+                      ) : !acc.isSaved && (
+                        <span className="text-[8px] font-extrabold px-1.5 py-0.5 rounded-full uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+                          {acc.source || 'Recent'}
+                        </span>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-500 font-medium">
-                      <span className="font-mono">{acc.id}</span>
-                      <span>•</span>
-                      <span className="font-bold text-emerald-700">
-                        {formatPrice ? formatPrice(acc.walletBalance) : `${acc.walletBalance.toLocaleString()} ETB`}
-                      </span>
-                      <span>•</span>
-                      <span>{acc.completedCount}/10 orders</span>
+                    <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-500 font-medium flex-wrap">
+                      {acc.isRegistered ? (
+                        <>
+                          <span className="font-mono">{acc.id}</span>
+                          <span>•</span>
+                          <span className="font-bold text-emerald-700">
+                            {formatPrice ? formatPrice(acc.walletBalance) : `${acc.walletBalance.toLocaleString()} ETB`}
+                          </span>
+                          <span>•</span>
+                          <span>{acc.completedCount}/10 orders</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>{acc.source || 'Used in verification'}</span>
+                          {acc.lastUsedAt && (
+                            <>
+                              <span>•</span>
+                              <span>{new Date(acc.lastUsedAt).toLocaleDateString()}</span>
+                            </>
+                          )}
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -371,7 +556,20 @@ export const AdminPhonePicker: React.FC<AdminPhonePickerProps> = ({
                     >
                       Choose
                     </button>
-                    {onSwitchAccount && (
+                    {acc.isSaved && !acc.isRegistered && onRemoveSavedPhone && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRemoveSavedPhone(acc.phoneNumber);
+                        }}
+                        className="px-1.5 py-1 text-[10px] font-black bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 rounded-lg transition-all cursor-pointer"
+                        title="Remove from saved list"
+                      >
+                        ✕
+                      </button>
+                    )}
+                    {acc.isRegistered && onSwitchAccount && (
                       <button
                         type="button"
                         onClick={(e) => {
@@ -462,6 +660,56 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
   const [errorMsg, setErrorMsg] = useState('');
 
   const [accountSearchQuery, setAccountSearchQuery] = useState('');
+  const [savedPhones, setSavedPhones] = useState<SavedAdminPhone[]>(() => loadSavedAdminPhones());
+
+  const savePhoneToDirectory = React.useCallback((rawPhone: string, source: string = 'Saved') => {
+    const clean = (rawPhone || '').trim();
+    const key = normalizeAdminPhoneKey(clean);
+    if (!clean || clean.toUpperCase() === 'ALL' || key.length < 6) return;
+    setSavedPhones(prev => {
+      const filtered = prev.filter(p => normalizeAdminPhoneKey(p.phoneNumber) !== key);
+      const next: SavedAdminPhone[] = [
+        { phoneNumber: clean, source, lastUsedAt: new Date().toISOString() },
+        ...filtered,
+      ].slice(0, 200);
+      persistSavedAdminPhones(next);
+      return next;
+    });
+  }, []);
+
+  const removePhoneFromDirectory = React.useCallback((phoneToRemove: string) => {
+    const key = normalizeAdminPhoneKey(phoneToRemove);
+    setSavedPhones(prev => {
+      const next = prev.filter(p => normalizeAdminPhoneKey(p.phoneNumber) !== key);
+      persistSavedAdminPhones(next);
+      return next;
+    });
+  }, []);
+
+  const recentVerificationPhones = useMemo(() => {
+    const entries: { phoneNumber: string; source: string; lastUsedAt?: string }[] = [];
+    (adminGeneratedCodes || []).forEach(item => {
+      if (item && item.phone) {
+        entries.push({ phoneNumber: String(item.phone), source: 'Verify Code', lastUsedAt: item.createdAt });
+      }
+    });
+    (adminGiftCodes || []).forEach(item => {
+      if (item && item.targetPhone) {
+        entries.push({ phoneNumber: String(item.targetPhone), source: 'Gift Code', lastUsedAt: item.createdAt });
+      }
+    });
+    (unlockCodes || []).forEach(item => {
+      if (item && item.targetPhone) {
+        entries.push({ phoneNumber: String(item.targetPhone), source: 'Unlock Code', lastUsedAt: item.createdAt });
+      }
+    });
+    (transactions || []).forEach(tx => {
+      if (tx && tx.userPhone) {
+        entries.push({ phoneNumber: String(tx.userPhone), source: tx.type === 'withdraw' ? 'Withdrawal' : 'Deposit', lastUsedAt: tx.createdAt });
+      }
+    });
+    return entries;
+  }, [adminGeneratedCodes, adminGiftCodes, unlockCodes, transactions]);
 
   const handleAuthorize = (e: React.FormEvent) => {
     e.preventDefault();
@@ -600,6 +848,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
         customCode: unlockCustomCode.trim() || undefined
       });
       if (res.success && res.code) {
+        savePhoneToDirectory(targetPhoneClean, 'Order Code');
         setUnlockSuccessCode(res.code);
         setUnlockSuccessMsg(res.message || `Order completion code generated and pre-bound to ${targetPhoneClean} (Order #${orderCompletionMode === 'all' ? 10 : orderTargetNumber})!`);
         setUnlockCustomCode('');
@@ -641,6 +890,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
     });
 
     if (res.success && res.code) {
+      savePhoneToDirectory(targetPhoneClean, 'Unlock Code');
       setUnlockSuccessCode(res.code);
       setUnlockSuccessMsg(res.message || 'Unlock code generated successfully!');
       setUnlockCustomCode('');
@@ -699,6 +949,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
     setWsLoading(false);
 
     if (res.success && res.code) {
+      savePhoneToDirectory(wsTargetUserId.trim(), 'Lock Code');
       setWsSuccessCode(res.code);
       setWsSuccessMsg(res.message || 'White Screen Lock code generated successfully!');
       setWsCustomCode('');
@@ -748,6 +999,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
 
     const res = await generateAdminGiftCode(giftTargetPhone, num, giftCustomCode);
     if (res.success) {
+      savePhoneToDirectory(giftTargetPhone, 'Gift Code');
       setGiftSuccess(res.message);
       setGiftCustomCode('');
     } else {
@@ -1313,6 +1565,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                   );
 
                   if (res.success && res.code) {
+                    savePhoneToDirectory(genPhone.trim(), 'Recharge Verify');
                     setGeneratedCodeResult(res.code);
                     setGenSuccess(res.message || 'Code generated successfully.');
                   } else {
@@ -1329,6 +1582,10 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                       required
                       users={users}
                       savedAccounts={savedAccounts}
+                      savedPhones={savedPhones}
+                      recentPhones={recentVerificationPhones}
+                      onSavePhone={savePhoneToDirectory}
+                      onRemoveSavedPhone={removePhoneFromDirectory}
                       formatPrice={formatPrice}
                       onSwitchAccount={switchAccount}
                     />
@@ -1622,6 +1879,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                               1440 // default 1 day
                             );
                             if (res.success && res.code) {
+                              savePhoneToDirectory(tx.userPhone, 'Recharge Verify');
                               setGeneratedCodeResult(res.code);
                               setGenSuccess(`${existingCodeRecord ? 'Regenerated' : 'Auto-generated'} code for ${tx.userPhone}!`);
                             } else {
@@ -1835,6 +2093,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                   );
 
                   if (res.success && res.code) {
+                    savePhoneToDirectory(withdrawGenPhone.trim(), 'Withdraw Verify');
                     setWithdrawGeneratedCodeResult(res.code);
                     setWithdrawGenSuccess('Withdrawal release verification code generated successfully.');
                   } else {
@@ -1851,6 +2110,10 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                       required
                       users={users}
                       savedAccounts={savedAccounts}
+                      savedPhones={savedPhones}
+                      recentPhones={recentVerificationPhones}
+                      onSavePhone={savePhoneToDirectory}
+                      onRemoveSavedPhone={removePhoneFromDirectory}
                       formatPrice={formatPrice}
                       onSwitchAccount={switchAccount}
                     />
@@ -2172,6 +2435,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                                     1440 // default 1 day
                                   );
                                   if (res.success && res.code) {
+                                    savePhoneToDirectory(tx.userPhone, 'Withdraw Verify');
                                     setWithdrawGeneratedCodeResult(res.code);
                                     setWithdrawGenSuccess(`${existingCodeRecord ? 'Regenerated' : 'Auto-generated'} withdrawal release code for ${tx.userPhone}!`);
                                   } else {
@@ -3127,6 +3391,10 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                   required
                   users={users}
                   savedAccounts={savedAccounts}
+                  savedPhones={savedPhones}
+                  recentPhones={recentVerificationPhones}
+                  onSavePhone={savePhoneToDirectory}
+                  onRemoveSavedPhone={removePhoneFromDirectory}
                   formatPrice={formatPrice}
                   onSwitchAccount={switchAccount}
                 />
@@ -3351,6 +3619,10 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                     required
                     users={users}
                     savedAccounts={savedAccounts}
+                    savedPhones={savedPhones}
+                    recentPhones={recentVerificationPhones}
+                    onSavePhone={savePhoneToDirectory}
+                    onRemoveSavedPhone={removePhoneFromDirectory}
                     formatPrice={formatPrice}
                     onSwitchAccount={switchAccount}
                   />
@@ -3678,6 +3950,10 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ onExit }) => {
                       required
                       users={users}
                       savedAccounts={savedAccounts}
+                      savedPhones={savedPhones}
+                      recentPhones={recentVerificationPhones}
+                      onSavePhone={savePhoneToDirectory}
+                      onRemoveSavedPhone={removePhoneFromDirectory}
                       formatPrice={formatPrice}
                       onSwitchAccount={switchAccount}
                     />

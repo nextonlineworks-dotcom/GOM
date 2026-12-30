@@ -1253,7 +1253,7 @@ function AppContent() {
       }
     }
 
-    const baseAmt = currency === 'USD' ? inputAmt * 196 : inputAmt;
+    const baseAmt = currency === 'USD' ? inputAmt * EXCHANGE_RATES.USD : inputAmt;
 
     if (!rechargeRef.trim()) {
       setRechargeError('Please provide the transaction reference number (TXID) or transfer ID.');
@@ -1319,7 +1319,7 @@ function AppContent() {
       return;
     }
 
-    const baseAmt = currency === 'USD' ? inputAmt * 196 : inputAmt;
+    const baseAmt = currency === 'USD' ? inputAmt * EXCHANGE_RATES.USD : inputAmt;
     const isTelebirr = withdrawBank.toLowerCase().includes('telebirr') || Boolean(currentUser?.withdrawalBank && currentUser.withdrawalBank.toLowerCase().includes('telebirr'));
     const minWithdrawETB = getUserMinWithdrawETB(currentUser, isTelebirr);
     const maxWithdrawETB = isTelebirr ? 75000 : 600000;
@@ -3004,11 +3004,11 @@ function AppContent() {
                       // Daily, min, and single-order limit calculation
                       const isTelebirr = withdrawBank.toLowerCase().includes('telebirr') || Boolean(currentUser?.withdrawalBank && currentUser.withdrawalBank.toLowerCase().includes('telebirr'));
                       const minWithdrawETB = getUserMinWithdrawETB(currentUser, isTelebirr);
-                      const minWithdraw = currency === 'USD' ? minWithdrawETB / 196 : minWithdrawETB;
+                      const minWithdraw = currency === 'USD' ? minWithdrawETB / EXCHANGE_RATES.USD : minWithdrawETB;
                       const singleOrderLimitETB = isTelebirr ? 75000 : 600000;
-                      const singleOrderLimit = currency === 'USD' ? singleOrderLimitETB / 196 : singleOrderLimitETB;
+                      const singleOrderLimit = currency === 'USD' ? singleOrderLimitETB / EXCHANGE_RATES.USD : singleOrderLimitETB;
                       const dailyLimitETB = isTelebirr ? 150000 : 600000;
-                      const dailyLimit = currency === 'USD' ? dailyLimitETB / 196 : dailyLimitETB;
+                      const dailyLimit = currency === 'USD' ? dailyLimitETB / EXCHANGE_RATES.USD : dailyLimitETB;
 
                       // sum of today's withdrawals (excluding rejected ones)
                       const withdrawnToday = (transactions || []).filter(t => {
@@ -3027,7 +3027,7 @@ function AppContent() {
                         }
                       }).reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
 
-                      const withdrawnTodayConverted = currency === 'USD' ? withdrawnToday / 196 : withdrawnToday;
+                      const withdrawnTodayConverted = currency === 'USD' ? withdrawnToday / EXCHANGE_RATES.USD : withdrawnToday;
                       const attemptedAmount = Number(withdrawAmount) || 0;
                       const totalProjected = withdrawnTodayConverted + attemptedAmount;
                       const remainingLimit = Math.max(0, dailyLimit - withdrawnTodayConverted);
@@ -3249,7 +3249,7 @@ function AppContent() {
                                 <ul className="list-disc list-inside space-y-0.5 text-emerald-700 font-medium">
                                   <li>{t('telebirrMinRule') || 'Minimum withdrawal: 50,000 ETB'}</li>
                                   <li>{t('telebirrMaxRule') || 'Maximum in one transaction: 75,000 ETB'}</li>
-                                  <li>{t('telebirrDailyRule') || 'Daily maximum in total: 150,000 ETB'} ({t('telebirrRemainingToday') || 'Remaining today:'} {formatPrice(currency === 'USD' ? remainingLimit * 196 : remainingLimit)})</li>
+                                  <li>{t('telebirrDailyRule') || 'Daily maximum in total: 150,000 ETB'} ({t('telebirrRemainingToday') || 'Remaining today:'} {formatPrice(currency === 'USD' ? remainingLimit * EXCHANGE_RATES.USD : remainingLimit)})</li>
                                 </ul>
                               </div>
                             )}
@@ -3286,14 +3286,14 @@ function AppContent() {
                               <input
                                 type="number"
                                 required
-                                min={currency === 'USD' ? (minWithdrawETB / 196).toFixed(2) : minWithdrawETB.toString()}
+                                min={currency === 'USD' ? (minWithdrawETB / EXCHANGE_RATES.USD).toFixed(2) : minWithdrawETB.toString()}
                                 max={currency === 'USD' 
-                                  ? (singleOrderLimitETB / 196).toFixed(2) 
+                                  ? (singleOrderLimitETB / EXCHANGE_RATES.USD).toFixed(2) 
                                   : singleOrderLimitETB.toString()
                                 }
                                 disabled={isLocked}
                                 placeholder={currency === 'USD' 
-                                  ? `Min $${(minWithdrawETB / 196).toFixed(1)} - Max $${(singleOrderLimitETB / 196).toFixed(1)}` 
+                                  ? `Min $${(minWithdrawETB / EXCHANGE_RATES.USD).toFixed(1)} - Max $${(singleOrderLimitETB / EXCHANGE_RATES.USD).toFixed(1)}` 
                                   : `Min ${minWithdrawETB.toLocaleString()} - Max ${singleOrderLimitETB.toLocaleString()}`
                                 }
                                 value={withdrawAmount}
@@ -3302,7 +3302,7 @@ function AppContent() {
                               />
                               <span className="text-[9px] text-slate-400 mt-1 block leading-normal">
                                 {currency === 'USD' 
-                                  ? `Min: $${(minWithdrawETB / 196).toFixed(2)} | Max: $${(singleOrderLimitETB / 196).toFixed(2)} USD`
+                                  ? `Min: $${(minWithdrawETB / EXCHANGE_RATES.USD).toFixed(2)} | Max: $${(singleOrderLimitETB / EXCHANGE_RATES.USD).toFixed(2)} USD`
                                   : `Min: ${minWithdrawETB.toLocaleString()} | Max: ${singleOrderLimitETB.toLocaleString()} ETB`
                                 }
                               </span>
@@ -3325,7 +3325,7 @@ function AppContent() {
                           {exceedsDaily && !isLocked && (
                             <div className="bg-red-50 text-red-700 border border-red-100 rounded-lg p-2 text-[9px] font-black flex items-center gap-1.5 leading-relaxed mb-2.5 animate-pulse">
                               <AlertCircle size={12} className="shrink-0" />
-                              <span>{t('telebirrDailyErrorDesc', { remaining: formatPrice(currency === 'USD' ? remainingLimit * 196 : remainingLimit), bank: isTelebirr ? 'Telebirr' : withdrawBank, dailyMax: formatPrice(dailyLimitETB) }) || `This request exceeds your remaining daily limit of ${formatPrice(currency === 'USD' ? remainingLimit * 196 : remainingLimit)} for ${isTelebirr ? 'Telebirr' : withdrawBank}. (Daily maximum: ${formatPrice(dailyLimitETB)}).`}</span>
+                              <span>{t('telebirrDailyErrorDesc', { remaining: formatPrice(currency === 'USD' ? remainingLimit * EXCHANGE_RATES.USD : remainingLimit), bank: isTelebirr ? 'Telebirr' : withdrawBank, dailyMax: formatPrice(dailyLimitETB) }) || `This request exceeds your remaining daily limit of ${formatPrice(currency === 'USD' ? remainingLimit * EXCHANGE_RATES.USD : remainingLimit)} for ${isTelebirr ? 'Telebirr' : withdrawBank}. (Daily maximum: ${formatPrice(dailyLimitETB)}).`}</span>
                             </div>
                           )}
 

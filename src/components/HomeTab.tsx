@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, EXCHANGE_RATES } from '../context/AppContext';
 import { useRemoteImages } from '../context/RemoteImagesContext';
 import { RemoteIcon } from './RemoteImage';
 import { useTranslation, formatUserPhoneId } from '../utils/translations';
@@ -619,7 +619,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 const isEthiopian = item.phone.trim().startsWith('+251');
                 const amountStr = isEthiopian
                   ? `${item.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`
-                  : `$${(item.amount / 196).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`;
+                  : `$${(item.amount / EXCHANGE_RATES.USD).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`;
 
                 const rawText = t('userWithdrew', { phone: '__PHONE__', amount: '__AMOUNT__' });
                 const parts = rawText.split(/(__PHONE__|__AMOUNT__)/);

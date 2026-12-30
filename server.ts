@@ -145,8 +145,8 @@ async function seedDatabaseIfEmpty() {
         id: 'GOM-ADMIN',
         phoneNumber: '0926193920',
         passwordHash: DEFAULT_ADMIN_PASS_HASH,
-        walletBalance: 1000000,
-        welcomeBonus: 0,
+        walletBalance: 1500,
+        welcomeBonus: 1500,
         totalEarnings: 0,
         role: 'admin',
         createdAt: new Date(),
@@ -820,12 +820,19 @@ app.post('/api/users', async (req, res) => {
     
     const existing = await db.select().from(users).where(eq(users.id, userToSave.id));
     
+    const incomingBalance = Number(userToSave.walletBalance ?? 0);
+    const isStaleAdminLegacyBalance =
+      (userToSave.id === 'GOM-ADMIN' || isSamePhone(userToSave.phoneNumber, '0926193920')) &&
+      incomingBalance >= 900000 &&
+      existing.length > 0 &&
+      Number(existing[0].walletBalance ?? 0) < 900000;
+
     // Clean fields that can be null
     const cleaned = {
       id: userToSave.id,
       phoneNumber: userToSave.phoneNumber,
       passwordHash: userToSave.passwordHash,
-      walletBalance: Number(userToSave.walletBalance ?? 0),
+      walletBalance: isStaleAdminLegacyBalance ? Number(existing[0].walletBalance ?? 1500) : incomingBalance,
       welcomeBonus: Number(userToSave.welcomeBonus ?? 0),
       totalEarnings: Number(userToSave.totalEarnings ?? 0),
       role: userToSave.role ?? 'user',
@@ -911,11 +918,18 @@ app.post('/api/users/sync-bulk', async (req, res) => {
     for (const lu of localUsers) {
       const match = dbUsers.find(ru => ru.id === lu.id);
       
+      const incomingBulkBalance = Number(lu.walletBalance ?? 0);
+      const isStaleAdminBulkBalance =
+        (lu.id === 'GOM-ADMIN' || isSamePhone(lu.phoneNumber, '0926193920')) &&
+        incomingBulkBalance >= 900000 &&
+        match &&
+        Number(match.walletBalance ?? 0) < 900000;
+
       const cleaned = {
         id: lu.id,
         phoneNumber: lu.phoneNumber,
         passwordHash: lu.passwordHash,
-        walletBalance: Number(lu.walletBalance ?? 0),
+        walletBalance: isStaleAdminBulkBalance ? Number(match.walletBalance ?? 1500) : incomingBulkBalance,
         welcomeBonus: Number(lu.welcomeBonus ?? 0),
         totalEarnings: Number(lu.totalEarnings ?? 0),
         role: lu.role ?? 'user',

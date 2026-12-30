@@ -4,157 +4,371 @@
  */
 
 import { Order, Announcement, User } from '../types';
+import wholesaleAutoPartsImg from '../assets/images/wholesale_auto_parts_1798639907586.jpg';
+import miniExcavatorImg from '../assets/images/machinery_mini_excavator_1798639906434.jpg';
+import plateCompactorImg from '../assets/images/plate_compactor_machinery_1798640198496.jpg';
+import budgetHatchbackImg from '../assets/images/budget_compact_hatchback_1798640198825.jpg';
+import japaneseSedanImg from '../assets/images/vehicle_japanese_sedan_1798639907172.jpg';
+import pickupTruckImg from '../assets/images/vehicle_pickup_truck_1798639906306.jpg';
+import dubaiSuvImg from '../assets/images/vehicle_dubai_suv_1798639907765.jpg';
+
+export const USD_TO_ETB_RATE = 162.13;
+
+export const ORDER_RECHARGE_RANGES: Record<number, { min: number; max: number }> = {
+  1: { min: 200, max: 350 },
+  3: { min: 900, max: 1150 },
+  6: { min: 2800, max: 3100 },
+  9: { min: 9500, max: 11000 },
+  10: { min: 25000, max: 29500 },
+};
+
+export interface MarketProductItem {
+  productName: string;
+  productImage: string;
+  marketplace: string;
+  purchaseUrl: string;
+  exactPriceUsd?: number;
+  targetCostEtb?: number;
+}
+
+export function buildMarketplacePurchaseUrl(productName: string, marketplace: string = 'Amazon'): string {
+  const q = encodeURIComponent((productName || 'product').trim());
+  const market = (marketplace || 'Amazon').trim().toLowerCase();
+  switch (market) {
+    case 'walmart':
+      return `https://www.walmart.com/search?q=${q}`;
+    case 'alibaba':
+      return `https://www.alibaba.com/trade/search?SearchText=${q}`;
+    case 'made-in-china':
+      return `https://www.made-in-china.com/products/search?word=${q}`;
+    case 'be forward':
+      return `https://www.beforward.jp/stocklib/price_to/1500`;
+    case 'car from japan':
+      return `https://carfromjapan.com/cheap-used-cars-for-sale`;
+    case 'dubizzle':
+      return `https://www.dubizzle.com/motors/used-cars/?price__lte=5000`;
+    case 'aliexpress':
+      return `https://www.aliexpress.com/wholesale?SearchText=${q}`;
+    case 'ebay':
+      return `https://www.ebay.com/sch/i.html?_nkw=${q}`;
+    case 'temu':
+      return `https://www.temu.com/search_result.html?search_key=${q}`;
+    case 'shopify':
+      return `https://shop.app/search/results?query=${q}`;
+    case 'amazon':
+    default:
+      return `https://www.amazon.com/s?k=${q}`;
+  }
+}
+
+export const ORDER_DEFAULT_MARKETPLACES: Record<number, string> = {
+  1: 'Amazon',
+  2: 'Amazon',
+  3: 'Walmart',
+  4: 'Alibaba',
+  5: 'Shopify',
+  6: 'eBay',
+  7: 'AliExpress',
+  8: 'Alibaba',
+  9: 'Made-in-China',
+  10: 'BE FORWARD',
+  11: 'Alibaba',
+  12: 'Made-in-China',
+  13: 'Car From Japan',
+  14: 'Dubizzle',
+  15: 'BE FORWARD',
+};
+
+const mp = (
+  productName: string,
+  productImage: string,
+  marketplace: string,
+  explicitUrl?: string,
+  exactPriceUsd?: number
+): MarketProductItem => ({
+  productName,
+  productImage,
+  marketplace,
+  purchaseUrl: explicitUrl || buildMarketplacePurchaseUrl(productName, marketplace),
+  exactPriceUsd,
+  targetCostEtb: exactPriceUsd ? Math.round(exactPriceUsd * USD_TO_ETB_RATE) : undefined,
+});
 
 export const INITIAL_PRODUCTS_RAW = [
   {
     id: 1,
-    productName: "Premium Leather Messenger Bag",
+    productName: "Minimalist Leather Zip Card Pouch",
     productImage: "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=400&auto=format&fit=crop&q=60",
-    baseCost: 800,
+    marketplace: "Amazon",
+    purchaseUrl: buildMarketplacePurchaseUrl("leather zip card pouch wallet", "Amazon"),
+    baseCost: 1750, // ~$10.79 USD @ 162.13 ETB (1,500 bonus + 250 recharge)
     rewardMultiplier: 0.35, // 35% reward
   },
   {
     id: 2,
-    productName: "Pro Noise-Cancelling Wireless Headphones",
+    productName: "Sony MDR-ZX110 Wired On-Ear Headphones",
     productImage: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&auto=format&fit=crop&q=60",
-    baseCost: 995,
+    marketplace: "Amazon",
+    purchaseUrl: buildMarketplacePurchaseUrl("Sony MDR-ZX110 wired headphones", "Amazon"),
+    baseCost: 2700, // ~$16.65 USD @ 162.13 ETB (exact balance)
     rewardMultiplier: 0.85, // 85% reward
   },
   {
     id: 3,
-    productName: "Minimalist Automatic Mechanical Watch",
+    productName: "Casio Classic A168WA Digital Steel Watch",
     productImage: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&auto=format&fit=crop&q=60",
-    baseCost: 1264,
+    marketplace: "Walmart",
+    purchaseUrl: buildMarketplacePurchaseUrl("Casio A168WA digital watch", "Walmart"),
+    baseCost: 6150, // ~$37.93 USD @ 162.13 ETB (5,100 + 1,050 recharge)
     rewardMultiplier: 0.95, // 95% reward
   },
   {
     id: 4,
-    productName: "Ergonomic Orthopedic Workspace Chair",
+    productName: "Wholesale Mid-Back Mesh Office Chair",
     productImage: "https://images.unsplash.com/photo-1580481072645-022f9a6dbf27?w=400&auto=format&fit=crop&q=60",
-    baseCost: 2098,
+    marketplace: "Alibaba",
+    purchaseUrl: buildMarketplacePurchaseUrl("mid back mesh ergonomic office chair", "Alibaba"),
+    baseCost: 10300, // ~$63.53 USD @ 162.13 ETB (exact balance)
     rewardMultiplier: 0.70, // 70% reward
   },
   {
     id: 5,
-    productName: "Ultra-Light Carbon Fiber Executive Smartpad",
+    productName: "Amazon Fire HD 10 Tablet (32GB)",
     productImage: "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=400&auto=format&fit=crop&q=60",
-    baseCost: 3200,
+    marketplace: "Shopify",
+    purchaseUrl: buildMarketplacePurchaseUrl("Amazon Fire HD 10 tablet 32GB", "Shopify"),
+    baseCost: 18800, // ~$115.96 USD @ 162.13 ETB (exact balance)
     rewardMultiplier: 0.70, // 70% reward
   },
   {
     id: 6,
-    productName: "4K HDR Professional Design Monitor",
+    productName: "Dell P2422H 24-inch FHD IPS Monitor",
     productImage: "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=400&auto=format&fit=crop&q=60",
-    baseCost: 4900,
+    marketplace: "eBay",
+    purchaseUrl: buildMarketplacePurchaseUrl("Dell P2422H 24 inch FHD IPS monitor", "eBay"),
+    baseCost: 34547, // ~$213.08 USD @ 162.13 ETB (31,600 + 2,947 recharge)
     rewardMultiplier: 0.65, // 65% reward
   },
   {
     id: 7,
-    productName: "Premium Handcrafted Walnut Desktop Console",
+    productName: "Audio-Technica AT-LP120XUSB Turntable",
     productImage: "https://images.unsplash.com/photo-1585776245991-cf89dd7fc73a?w=400&auto=format&fit=crop&q=60",
-    baseCost: 7350,
+    marketplace: "Amazon",
+    purchaseUrl: buildMarketplacePurchaseUrl("Audio-Technica AT-LP120XUSB turntable", "Amazon"),
+    baseCost: 51100, // ~$315.18 USD @ 162.13 ETB (exact balance)
     rewardMultiplier: 0.60, // 60% reward
   },
   {
     id: 8,
-    productName: "Hi-Fi Studio Reference Soundbar System",
-    productImage: "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=400&auto=format&fit=crop&q=60",
-    baseCost: 11000,
+    productName: "Complete Aftermarket Turbocharger Kit (1 Set)",
+    productImage: wholesaleAutoPartsImg,
+    marketplace: "Alibaba",
+    purchaseUrl: "https://www.alibaba.com/trade/search?SearchText=complete+aftermarket+turbocharger+kit",
+    baseCost: 78700, // ~$485.41 USD FOB @ 162.13 ETB (exact balance)
     rewardMultiplier: 0.50, // 50% reward
   },
   {
     id: 9,
-    productName: "Vanguard Titanium Expedition Camera Rig",
-    productImage: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400&auto=format&fit=crop&q=60",
-    baseCost: 16500,
+    productName: "Gasoline Vibratory Plate Compactor 90kg (FOB)",
+    productImage: plateCompactorImg,
+    marketplace: "Made-in-China",
+    purchaseUrl: "https://www.made-in-china.com/products/search?word=gasoline+vibratory+plate+compactor+90kg",
+    baseCost: 128200, // ~$790.72 USD FOB @ 162.13 ETB (117,600 + 10,600 recharge)
     rewardMultiplier: 0.45, // 45% reward
   },
   {
     id: 10,
-    productName: "Hyperion Quantum Elite Workspace Station",
-    productImage: "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=400&auto=format&fit=crop&q=60",
-    baseCost: 199723,
+    productName: "Nissan March 1.2L Hatchback (Used Japan, Under $1,500 FOB)",
+    productImage: budgetHatchbackImg,
+    marketplace: "BE FORWARD",
+    purchaseUrl: "https://www.beforward.jp/stocklib/price_to/1500",
+    baseCost: 199723, // ~$1,231.87 USD FOB @ 162.13 ETB (170,000 + 29,723 recharge)
     rewardMultiplier: 0.43, // ~85,000 ETB reward
   }
 ];
 
-export const ALTERNATIVE_PRODUCTS_POOLS: { [key: number]: { productName: string; productImage: string }[] } = {
+export const ALTERNATIVE_PRODUCTS_POOLS: { [key: number]: MarketProductItem[] } = {
   1: [
-    { productName: "Premium Leather Messenger Bag", productImage: "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Handcrafted Canvas Utility Backpack", productImage: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Classic Suede Leather Portfolio Case", productImage: "https://images.unsplash.com/photo-1622560480605-d83c853bc5c3?w=400&auto=format&fit=crop&q=60" }
+    // Recharge range 200–350 ETB (walletBefore 1,500 -> cost 1,700–1,850 ETB)
+    mp("Minimalist Leather Zip Card Pouch", "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=400&auto=format&fit=crop&q=60", "Amazon", undefined, 10.79),       // ~1,749 ETB (+249)
+    mp("Everyday Drawstring Gym Sack Pack", "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=400&auto=format&fit=crop&q=60", "Amazon", undefined, 10.99),       // ~1,782 ETB (+282)
+    mp("Lightweight Canvas Daily Tote Bag", "https://images.unsplash.com/photo-1622560480605-d83c853bc5c3?w=400&auto=format&fit=crop&q=60", "Walmart", undefined, 11.29),     // ~1,830 ETB (+330)
   ],
   2: [
-    { productName: "Pro Noise-Cancelling Wireless Headphones", productImage: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Ergonomic Mechanical Wireless Keyboard", productImage: "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Audiophile Studio Monitor Earbuds", productImage: "https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=400&auto=format&fit=crop&q=60" }
+    // Non-recharge (exact balance 2,700 ETB -> ~$16.65 USD)
+    mp("Sony MDR-ZX110 Wired On-Ear Headphones", "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&auto=format&fit=crop&q=60", "Amazon", undefined, 16.65),
+    mp("Compact Wired Mini Office Keyboard", "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=400&auto=format&fit=crop&q=60", "Shopify", undefined, 16.65),
+    mp("JBL Tune 110 Wired In-Ear Headphones", "https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=400&auto=format&fit=crop&q=60", "Amazon", undefined, 16.65),
   ],
   3: [
-    { productName: "Minimalist Automatic Mechanical Watch", productImage: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Premium Stainless Chronograph Watch", productImage: "https://images.unsplash.com/photo-1547996160-81dfa63595aa?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Vintage Brass Pocket Compass & Watch", productImage: "https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1?w=400&auto=format&fit=crop&q=60" }
+    // Recharge range 900–1,150 ETB (walletBefore 5,100 -> cost 6,000–6,250 ETB)
+    mp("Casio Classic A168WA Digital Steel Watch", "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&auto=format&fit=crop&q=60", "Walmart", undefined, 37.50),  // ~6,080 ETB (+980)
+    mp("Timex Easy Reader Classic Quartz Watch", "https://images.unsplash.com/photo-1547996160-81dfa63595aa?w=400&auto=format&fit=crop&q=60", "eBay", undefined, 37.99),         // ~6,159 ETB (+1,059)
+    mp("Casio MTP-V002 Leather Strap Watch", "https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1?w=400&auto=format&fit=crop&q=60", "Amazon", undefined, 38.49),          // ~6,240 ETB (+1,140)
   ],
   4: [
-    { productName: "Ergonomic Orthopedic Workspace Chair", productImage: "https://images.unsplash.com/photo-1580481072645-022f9a6dbf27?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Premium Height-Adjustable Standing Desk", productImage: "https://images.unsplash.com/photo-1595515106969-1ce29566ff1c?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Full-Body Air Massage Recliner Chair", productImage: "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=400&auto=format&fit=crop&q=60" }
+    // Non-recharge (exact balance 10,300 ETB -> ~$63.53 USD)
+    mp("Wholesale Mid-Back Mesh Office Chair", "https://images.unsplash.com/photo-1580481072645-022f9a6dbf27?w=400&auto=format&fit=crop&q=60", "Alibaba", undefined, 63.53),
+    mp("Adjustable Standing Desk Laptop Riser", "https://images.unsplash.com/photo-1595515106969-1ce29566ff1c?w=400&auto=format&fit=crop&q=60", "Amazon", undefined, 63.53),
+    mp("Modern Upholstered Accent Side Chair", "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?w=400&auto=format&fit=crop&q=60", "eBay", undefined, 63.53),
   ],
   5: [
-    { productName: "Ultra-Light Carbon Fiber Executive Smartpad", productImage: "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Next-Gen Quad-Core Pro Tablet", productImage: "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Dual-Screen Portable Business Monitor", productImage: "https://images.unsplash.com/photo-1585241938091-140774b22c54?w=400&auto=format&fit=crop&q=60" }
+    // Non-recharge (exact balance 18,800 ETB -> ~$115.96 USD)
+    mp("Amazon Fire HD 10 Tablet (32GB)", "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=400&auto=format&fit=crop&q=60", "Shopify", undefined, 115.96),
+    mp("Samsung Galaxy Tab A9 8.7-inch (64GB)", "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=400&auto=format&fit=crop&q=60", "Amazon", undefined, 115.96),
+    mp("15.6-inch FHD USB-C Portable Monitor", "https://images.unsplash.com/photo-1585241938091-140774b22c54?w=400&auto=format&fit=crop&q=60", "AliExpress", undefined, 115.96),
   ],
   6: [
-    { productName: "4K HDR Professional Design Monitor", productImage: "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Vivid Ultra-Wide Curved Creator Display", productImage: "https://images.unsplash.com/photo-1551645121-d1034da75057?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Dolby Vision Professional Colorist Screen", productImage: "https://images.unsplash.com/photo-1547082299-de196ea013d6?w=400&auto=format&fit=crop&q=60" }
+    // Recharge range 2,800–3,100 ETB (walletBefore 31,600 -> cost 34,400–34,700 ETB)
+    mp("Dell P2422H 24-inch FHD IPS Monitor", "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=400&auto=format&fit=crop&q=60", "eBay", undefined, 212.50),         // ~34,453 ETB (+2,853)
+    mp("LG 29-inch UltraWide FHD IPS Monitor", "https://images.unsplash.com/photo-1551645121-d1034da75057?w=400&auto=format&fit=crop&q=60", "Amazon", undefined, 213.00),       // ~34,534 ETB (+2,934)
+    mp("BenQ GW2790 27-inch IPS Office Monitor", "https://images.unsplash.com/photo-1547082299-de196ea013d6?w=400&auto=format&fit=crop&q=60", "Walmart", undefined, 213.90),    // ~34,680 ETB (+3,080)
   ],
   7: [
-    { productName: "Premium Handcrafted Walnut Desktop Console", productImage: "https://images.unsplash.com/photo-1585776245991-cf89dd7fc73a?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Solid Oak Modular Acoustic Desktop Shelf", productImage: "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Hand-Polished Obsidian Desk Organizer", productImage: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=400&auto=format&fit=crop&q=60" }
+    // Non-recharge (exact balance 51,100 ETB -> ~$315.18 USD)
+    mp("Audio-Technica AT-LP120XUSB Turntable", "https://images.unsplash.com/photo-1585776245991-cf89dd7fc73a?w=400&auto=format&fit=crop&q=60", "Amazon", undefined, 315.18),
+    mp("Solid Oak Executive Computer Desk", "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=400&auto=format&fit=crop&q=60", "AliExpress", undefined, 315.18),
+    mp("Marshall Acton III Bluetooth Speaker", "https://images.unsplash.com/photo-1618384887929-16ec33fab9ef?w=400&auto=format&fit=crop&q=60", "Shopify", undefined, 315.18),
   ],
   8: [
-    { productName: "Hi-Fi Studio Reference Soundbar System", productImage: "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Premium Wireless Multi-Room Smart Speaker", productImage: "https://images.unsplash.com/photo-1541829014-110255311053?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Audiophile Vacuum Tube Amplifier Block", productImage: "https://images.unsplash.com/photo-1618384887929-16ec33fab9ef?w=400&auto=format&fit=crop&q=60" }
+    // Non-recharge (exact balance 78,700 ETB -> ~$485.41 USD FOB)
+    mp("Complete Aftermarket Turbocharger Kit (1 Set)", wholesaleAutoPartsImg, "Alibaba", "https://www.alibaba.com/trade/search?SearchText=complete+aftermarket+turbocharger+kit", 485.41),
+    mp("Front & Rear Drilled Brake Rotor & Caliper Kit", wholesaleAutoPartsImg, "Alibaba", "https://www.alibaba.com/trade/search?SearchText=performance+drilled+brake+rotor+caliper+kit", 485.41),
+    mp("Wholesale Car Suspension & Wheel Hub Kit", wholesaleAutoPartsImg, "Alibaba", "https://www.alibaba.com/trade/search?SearchText=wholesale+car+brake+suspension+hub+kit", 485.41),
   ],
   9: [
-    { productName: "Vanguard Titanium Expedition Camera Rig", productImage: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Pro Cine-Lens Steady-Cam Stabilizer", productImage: "https://images.unsplash.com/photo-1495707902641-75cac588d2e9?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Ultra-HD Mirrorless Vloggers Master Kit", productImage: "https://images.unsplash.com/photo-1512790182412-b19e6d62bc39?w=400&auto=format&fit=crop&q=60" }
+    // Recharge range 9,500–11,000 ETB (walletBefore 117,600 -> cost 127,100–128,600 ETB)
+    mp("Gasoline Vibratory Plate Compactor 90kg (FOB)", plateCompactorImg, "Made-in-China", "https://www.made-in-china.com/products/search?word=gasoline+vibratory+plate+compactor+90kg", 785.00), // ~127,272 ETB (+9,672)
+    mp("Mobile Hydraulic Scissor Lift Table 500kg (FOB)", plateCompactorImg, "Made-in-China", "https://www.made-in-china.com/products/search?word=hydraulic+scissor+lift+table+500kg", 789.00),     // ~127,921 ETB (+10,321)
+    mp("Heavy-Duty Tamping Rammer Compactor (FOB)", plateCompactorImg, "Made-in-China", "https://www.made-in-china.com/products/search?word=tamping+rammer+compactor+machine", 792.00),           // ~128,407 ETB (+10,807)
   ],
   10: [
-    { productName: "Hyperion Quantum Elite Workspace Station", productImage: "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Apex Liquid-Cooled AI Rendering Rig", productImage: "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Galactic Ultimate Multi-Display Holo-Desk", productImage: "https://images.unsplash.com/photo-1531403009284-440f080d1e12?w=400&auto=format&fit=crop&q=60" }
+    // Recharge range 25,000–29,500 ETB (walletBefore 170,000 -> cost 195,000–199,500 ETB)
+    mp("Nissan March 1.2L Hatchback (Used Japan, Under $1,500 FOB)", budgetHatchbackImg, "BE FORWARD", "https://www.beforward.jp/stocklib/price_to/1500", 1205.00),           // ~195,367 ETB (+25,367)
+    mp("Toyota Vitz 1.0L Compact Car (Used Japan, ~$1,250 FOB)", budgetHatchbackImg, "Car From Japan", "https://carfromjapan.com/cheap-used-cars-for-sale", 1218.00),         // ~197,474 ETB (+27,474)
+    mp("Nissan Sunny 1.5L Sedan (Dubai, ~4,500 AED)", japaneseSedanImg, "Dubizzle", "https://www.dubizzle.com/motors/used-cars/?price__lte=5000", 1228.00),                     // ~199,096 ETB (+29,096)
   ],
   11: [
-    { productName: "Enterprise Quantum Core Server Rack", productImage: "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Modular Hybrid Cloud Cluster Frame", productImage: "https://images.unsplash.com/photo-1563770660941-20978e870e26?w=400&auto=format&fit=crop&q=60" },
-    { productName: "High-Density Datacenter Blade Unit", productImage: "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=400&auto=format&fit=crop&q=60" }
+    mp("Wholesale Diesel Engine Spare Parts Crate", wholesaleAutoPartsImg, "Alibaba"),
+    mp("Performance Suspension & Brake Bulk Lot", wholesaleAutoPartsImg, "Alibaba"),
+    mp("Heavy Equipment Hydraulic Parts Assortment", wholesaleAutoPartsImg, "Alibaba"),
   ],
   12: [
-    { productName: "Ultimate Pro Holographic AI Studio", productImage: "https://images.unsplash.com/photo-1600132806370-bf17e65e942f?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Deep Learning Neural Synaptic Gateway", productImage: "https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Quantum Photonic AI Processor", productImage: "https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=400&auto=format&fit=crop&q=60" }
+    mp("XCMG Compact Hydraulic Mini Excavator 1.8T", miniExcavatorImg, "Made-in-China"),
+    mp("Hydraulic Mini Crawler Excavator 2.5T", miniExcavatorImg, "Made-in-China"),
+    mp("Compact Diesel Earthmoving Loader Machine", miniExcavatorImg, "Made-in-China"),
   ],
   13: [
-    { productName: "Quantum Neural Supercomputer Unit", productImage: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Synaptic Array Grid Core", productImage: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Cryogenic Processor Cryostat Unit", productImage: "https://images.unsplash.com/photo-1581092335397-9583fe92d232?w=400&auto=format&fit=crop&q=60" }
+    mp("Toyota Corolla Axio 1.5L Sedan (Japan Export)", japaneseSedanImg, "Car From Japan"),
+    mp("Toyota Corolla Fielder Hybrid Sedan (Japan)", japaneseSedanImg, "Car From Japan"),
+    mp("Toyota Vitz 1.3L Compact Car (Japan Export)", budgetHatchbackImg, "Car From Japan"),
   ],
   14: [
-    { productName: "Industrial Silicon Processing Cluster", productImage: "https://images.unsplash.com/photo-1517077304055-6e89abbf09b0?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Robotic Assembly Cleanroom Line", productImage: "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Automated Semiconductor Cleanroom Cell", productImage: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=400&auto=format&fit=crop&q=60" }
+    mp("Toyota Land Cruiser Prado SUV (Dubai Market)", dubaiSuvImg, "Dubizzle"),
+    mp("Toyota Corolla GLi Automatic Sedan (Dubai)", japaneseSedanImg, "Dubizzle"),
+    mp("Toyota Hilux SR5 4x4 Pickup (Dubai)", pickupTruckImg, "Dubizzle"),
   ],
   15: [
-    { productName: "Global Satellite Uplink Mainframe", productImage: "https://images.unsplash.com/photo-1541185933-ef5d8ed016c2?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Planetary Transceiver Orbital Array", productImage: "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=400&auto=format&fit=crop&q=60" },
-    { productName: "Deep Space Ground Observatory Array", productImage: "https://images.unsplash.com/photo-1516339901601-2e1b62dc0c45?w=400&auto=format&fit=crop&q=60" }
-  ]
+    mp("Toyota Hilux Double Cab 4WD Pickup (Japan)", pickupTruckImg, "BE FORWARD"),
+    mp("Toyota Land Cruiser Prado TX SUV (Japan)", dubaiSuvImg, "BE FORWARD"),
+    mp("Toyota Corolla Axio 1.5L Sedan (Japan Export)", japaneseSedanImg, "BE FORWARD"),
+  ],
 };
+
+// Target market price (in ETB) for each catalog pool tier (1-10 match standard cycle balances; 11-15 cover higher balances / Cycle #2+)
+export const MARKET_TIER_COSTS_ETB: Record<number, number> = {
+  1: 1750,
+  2: 2700,
+  3: 6150,
+  4: 10300,
+  5: 18800,
+  6: 34547,
+  7: 51100,
+  8: 78700,
+  9: 128200,
+  10: 199723,
+  11: 350000,
+  12: 650000,
+  13: 1200000,
+  14: 2100000,
+  15: 3500000,
+};
+
+/**
+ * Ensures the product shown for an order matches its actual materialCost ETB tier.
+ * When the order cost is within ±35% of the default slot price (normal Cycle #1),
+ * the assigned product stays as-is. If the user's starting balance puts the cost
+ * in a different price bracket (e.g. extra bonuses or Cycle #2+), picks the closest
+ * matching real-market product tier while avoiding duplicate images.
+ */
+export function findMarketProductForCost(
+  costEtb: number,
+  orderId: number,
+  currentItem: MarketProductItem,
+  usedImages: Set<string>,
+  seed: number = 0
+): MarketProductItem {
+  if (!Number.isFinite(costEtb) || costEtb <= 0) return currentItem;
+  const defaultTierCost = MARKET_TIER_COSTS_ETB[orderId];
+  if (defaultTierCost && costEtb >= defaultTierCost * 0.65 && costEtb <= defaultTierCost * 1.35) {
+    return currentItem;
+  }
+
+  let bestTierId = orderId;
+  let bestRatio = Infinity;
+  for (const [idStr, tierCost] of Object.entries(MARKET_TIER_COSTS_ETB)) {
+    const ratio = Math.max(costEtb / tierCost, tierCost / costEtb);
+    if (ratio < bestRatio) {
+      bestRatio = ratio;
+      bestTierId = Number(idStr);
+    }
+  }
+
+  const pool = ALTERNATIVE_PRODUCTS_POOLS[bestTierId];
+  if (!pool || pool.length === 0) return currentItem;
+
+  const unused = pool.filter(p => p.productImage && !usedImages.has(p.productImage));
+  const candidates = unused.length > 0 ? unused : pool;
+  return candidates[Math.abs(seed + orderId + bestTierId) % candidates.length] || currentItem;
+}
+
+/**
+ * Computes the exact required recharge (ETB) for a given order based on the
+ * assigned real-market product's exact USD price (@ 1 USD = 162.13 ETB),
+ * strictly clamped inside the allowed recharge window for that order stage.
+ * Returns 0 for non-recharge orders (#2, #4, #5, #7, #8).
+ */
+export function computeOrderRechargeForProduct(
+  orderId: number,
+  walletBefore: number,
+  assignedProduct?: { productName?: string } | null,
+  seed: number = 0
+): number {
+  const range = ORDER_RECHARGE_RANGES[orderId];
+  if (!range) return 0;
+
+  const pool = ALTERNATIVE_PRODUCTS_POOLS[orderId] || [];
+  let matched = assignedProduct?.productName
+    ? pool.find(item => item.productName === assignedProduct.productName)
+    : undefined;
+
+  if (!matched && pool.length > 0) {
+    matched = pool[Math.abs(seed + orderId) % pool.length];
+  }
+
+  if (matched?.exactPriceUsd && Number.isFinite(matched.exactPriceUsd)) {
+    const marketCostEtb = Math.round(matched.exactPriceUsd * USD_TO_ETB_RATE);
+    const derivedRecharge = Math.round(marketCostEtb - walletBefore);
+    if (derivedRecharge >= range.min && derivedRecharge <= range.max) {
+      return derivedRecharge;
+    }
+    return Math.min(range.max, Math.max(range.min, derivedRecharge));
+  }
+
+  // Deterministic fallback inside the exact allowed recharge range
+  const span = range.max - range.min;
+  return range.min + (Math.abs(seed * 31 + orderId * 97) % (span + 1));
+}
 
 export const INITIAL_ANNOUNCEMENTS: Announcement[] = [
   {
@@ -181,8 +395,8 @@ export const INITIAL_USERS: User[] = [
     userCode: "83GA3",
     phoneNumber: "0926193920",
     passwordHash: DEFAULT_ADMIN_PASS_HASH,
-    walletBalance: 1000000,
-    welcomeBonus: 0,
+    walletBalance: 1500,
+    welcomeBonus: 1500,
     totalEarnings: 0,
     role: "admin",
     createdAt: new Date().toISOString(),

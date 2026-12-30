@@ -4,9 +4,10 @@
  */
 
 import React, { useState } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, EXCHANGE_RATES } from '../context/AppContext';
 import { useTranslation } from '../utils/translations';
 import { getUserRequiredOrderCount, getCycleResetEligibility, CYCLE_INVITE_THRESHOLDS } from '../utils/materialModes';
+import { buildMarketplacePurchaseUrl, ORDER_DEFAULT_MARKETPLACES } from '../utils/mockData';
 import { getUserInviteState } from '../utils/inviteStorage';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -30,7 +31,8 @@ import {
   TrendingUp,
   Wallet,
   KeyRound,
-  Trophy
+  Trophy,
+  ExternalLink
 } from 'lucide-react';
 
 import { getPlatformEnvironment, isAdminAccountEntity } from '../utils/platform';
@@ -79,14 +81,14 @@ const ORDER_MARKETPLACES: Record<number, string> = {
   5: 'Shopify',
   6: 'eBay',
   7: 'AliExpress',
-  8: 'Temu',
-  9: 'Amazon',
-  10: 'Walmart',
+  8: 'Alibaba',
+  9: 'Made-in-China',
+  10: 'BE FORWARD',
   11: 'Alibaba',
-  12: 'Shopify',
-  13: 'eBay',
-  14: 'Amazon',
-  15: 'Alibaba',
+  12: 'Made-in-China',
+  13: 'Car From Japan',
+  14: 'Dubizzle',
+  15: 'BE FORWARD',
 };
 
 export const OrdersTab: React.FC<OrdersTabProps> = ({
@@ -997,7 +999,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   minRechargeDisplay = 'Recharge Free';
                 }
 
-                const marketplace = ORDER_MARKETPLACES[selectedOrderForGuide.id] || 'Amazon';
+                const marketplace = selectedOrderForGuide.marketplace || ORDER_MARKETPLACES[selectedOrderForGuide.id] || ORDER_DEFAULT_MARKETPLACES[selectedOrderForGuide.id] || 'Amazon';
+                const guideBuyUrl = selectedOrderForGuide.purchaseUrl || buildMarketplacePurchaseUrl(selectedOrderForGuide.productName, marketplace);
                 const totalReturn = Number(selectedOrderForGuide.materialCost) + Number(selectedOrderForGuide.reward);
 
                 return (
@@ -1047,18 +1050,38 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Assigned Task Material</p>
-                          <h3 className="text-sm font-black text-slate-900 truncate">
-                            {selectedOrderForGuide.productName || 'Premium Leather Bag'}
+                          <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Real Market Product</p>
+                          <h3 className="text-sm font-black text-slate-900 leading-snug line-clamp-2">
+                            {selectedOrderForGuide.productName || 'Minimalist Leather Zip Card Pouch'}
                           </h3>
-                          <div className="flex items-center gap-2 mt-0.5">
+                          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <span className="text-[11px] text-slate-500 font-medium">Platform:</span>
                             <span className="text-[11px] font-extrabold text-slate-800">{marketplace}</span>
                             <span className="text-slate-300">•</span>
                             <span className="text-[11px] text-slate-500">{getOrderSellsCount(selectedOrderForGuide.id)} sells</span>
+                            <span className="text-slate-300">•</span>
+                            <span className="text-[11px] font-extrabold text-emerald-700">
+                              Market ≈ ${(Number(selectedOrderForGuide.materialCost) / EXCHANGE_RATES.USD).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD
+                              {marketplace.toLowerCase() === 'dubizzle'
+                                ? ` (≈ ${Math.round((Number(selectedOrderForGuide.materialCost) / EXCHANGE_RATES.USD) * 3.6725).toLocaleString('en-US')} AED)`
+                                : ['be forward', 'car from japan', 'made-in-china', 'alibaba'].includes(marketplace.toLowerCase())
+                                ? ' FOB'
+                                : ''}
+                            </span>
                           </div>
                         </div>
                       </div>
+
+                      <a
+                        href={guideBuyUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full inline-flex items-center justify-center gap-2 bg-deep-forest hover:bg-emerald-950 active:scale-[0.98] text-amber-300 font-black text-xs py-2.5 px-4 rounded-xl shadow-sm transition-all"
+                      >
+                        <ShoppingBag size={14} />
+                        <span>I Want Buy It on {marketplace}</span>
+                        <ExternalLink size={13} />
+                      </a>
 
                       {/* 3-Column Financial Metrics */}
                       <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/70 text-center">
