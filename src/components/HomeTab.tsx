@@ -880,67 +880,93 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               </div>
 
               <div className="flex-1 overflow-y-auto p-6 space-y-5 bg-black">
+                {/* Our Profile */}
                 <div className="bg-black border border-white/10 text-white rounded-2xl p-4 shadow-sm space-y-3">
                   <h4 className="text-xs font-black uppercase tracking-widest text-amber-400">{t('ourProfile')}</h4>
-                  <p className="text-xs leading-relaxed font-medium text-slate-200">
-                    {t('profilePara1')}
-                  </p>
-                  <p className="text-xs leading-relaxed font-medium text-slate-200">
-                    {t('profilePara2')}
-                  </p>
-                  <p className="text-xs leading-relaxed font-medium text-slate-200">
-                    {t('profilePara3')}
-                  </p>
-                  {t('profilePara4') && (
-                    <p className="text-xs leading-relaxed font-medium text-slate-200">
-                      {t('profilePara4')}
-                    </p>
-                  )}
-                  {t('profilePara5') && (
-                    <p className="text-xs leading-relaxed font-medium text-slate-200">
-                      {t('profilePara5')}
-                    </p>
-                  )}
+                  {[
+                    t('profilePara1'),
+                    t('profilePara2'),
+                    t('profilePara3'),
+                    t('profilePara4'),
+                    t('profilePara5'),
+                    t('profilePara6'),
+                    t('profilePara7'),
+                  ]
+                    .filter(Boolean)
+                    .map((para, idx) => (
+                      <p key={idx} className="text-xs leading-relaxed font-medium text-slate-200 whitespace-pre-line">
+                        {para}
+                      </p>
+                    ))}
                 </div>
 
-                <div className="space-y-3.5">
+                {/* How GOM Works (5 Steps) */}
+                <div className="space-y-3">
                   <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t('howGomWorks')}</h4>
-                  
-                  <div className="bg-black border border-white/10 p-4 rounded-2xl flex items-start gap-3 shadow-xs">
-                    <div className="w-8 h-8 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-400 shrink-0 font-black text-xs">1</div>
-                    <div>
-                      <h5 className="text-xs font-black text-white">{t('matchHighValueOrders')}</h5>
-                      <p className="text-[11px] text-slate-300 font-medium leading-relaxed mt-0.5">
-                        {t('matchHighValueOrdersDesc')}
-                      </p>
-                    </div>
-                  </div>
 
-                  <div className="bg-black border border-white/10 p-4 rounded-2xl flex items-start gap-3 shadow-xs">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-400 shrink-0 font-black text-xs">2</div>
-                    <div>
-                      <h5 className="text-xs font-black text-white">{t('earnGuaranteedCommission')}</h5>
-                      <p className="text-[11px] text-slate-300 font-medium leading-relaxed mt-0.5">
-                        {t('earnGuaranteedCommissionDesc')}
-                      </p>
+                  {[
+                    { num: '1', title: t('aboutStep1Title'), desc: t('aboutStep1Desc'), badge: 'bg-amber-500/10 text-amber-400' },
+                    { num: '2', title: t('aboutStep2Title'), desc: t('aboutStep2Desc'), badge: 'bg-emerald-500/10 text-emerald-400' },
+                    { num: '3', title: t('aboutStep3Title'), desc: t('aboutStep3Desc'), badge: 'bg-sky-500/10 text-sky-400' },
+                    { num: '4', title: t('aboutStep4Title'), desc: t('aboutStep4Desc'), badge: 'bg-violet-500/10 text-violet-400' },
+                    { num: '5', title: t('aboutStep5Title'), desc: t('aboutStep5Desc'), badge: 'bg-rose-500/10 text-rose-400' },
+                  ].map((step) => (
+                    <div key={step.num} className="bg-black border border-white/10 p-4 rounded-2xl flex items-start gap-3 shadow-xs">
+                      <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 font-black text-xs ${step.badge}`}>
+                        {step.num}
+                      </div>
+                      <div className="min-w-0">
+                        <h5 className="text-xs font-black text-white">{step.title}</h5>
+                        <p className="text-[11px] text-slate-300 font-medium leading-relaxed mt-1 whitespace-pre-line">
+                          {step.desc}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-
-                  <div className="bg-black border border-white/10 p-4 rounded-2xl flex items-start gap-3 shadow-xs">
-                    <div className="w-8 h-8 rounded-xl bg-sky-500/10 flex items-center justify-center text-sky-400 shrink-0 font-black text-xs">3</div>
-                    <div>
-                      <h5 className="text-xs font-black text-white">{t('withdrawSecurely')}</h5>
-                      <p className="text-[11px] text-slate-300 font-medium leading-relaxed mt-0.5">
-                        {t('withdrawSecurelyDesc')}
-                      </p>
-                    </div>
-                  </div>
+                  ))}
                 </div>
 
-                <div className="bg-black p-4 rounded-2xl border border-white/10 text-center">
-                  <span className="block text-[10px] font-black uppercase text-slate-400 tracking-wider">{t('missionStatement')}</span>
-                  <p className="text-[11px] text-slate-200 italic font-medium leading-relaxed mt-1">
+                {/* Our Mission Statement */}
+                <div className="bg-black p-4 rounded-2xl border border-white/10 text-center space-y-1.5">
+                  <span className="block text-[10px] font-black uppercase text-amber-400 tracking-wider">{t('missionStatement')}</span>
+                  <p className="text-[11px] text-slate-200 italic font-medium leading-relaxed">
                     {t('missionStatementDesc')}
+                  </p>
+                </div>
+
+                {/* Our Vision */}
+                <div className="bg-black p-4 rounded-2xl border border-white/10 space-y-1.5">
+                  <span className="block text-[10px] font-black uppercase text-amber-400 tracking-wider">{t('aboutVisionTitle')}</span>
+                  <p className="text-xs text-slate-200 font-medium leading-relaxed">
+                    {t('aboutVisionDesc')}
+                  </p>
+                </div>
+
+                {/* Our Commitment */}
+                <div className="bg-black p-4 rounded-2xl border border-white/10 space-y-2.5">
+                  <span className="block text-[10px] font-black uppercase text-amber-400 tracking-wider">{t('aboutCommitmentTitle')}</span>
+                  <p className="text-xs text-slate-300 font-bold">{t('aboutCommitmentIntro')}</p>
+                  <ul className="space-y-1.5">
+                    {[
+                      t('aboutCommitment1'),
+                      t('aboutCommitment2'),
+                      t('aboutCommitment3'),
+                      t('aboutCommitment4'),
+                      t('aboutCommitment5'),
+                      t('aboutCommitment6'),
+                      t('aboutCommitment7'),
+                    ].map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2 text-xs text-slate-200 font-medium leading-relaxed">
+                        <span className="text-amber-400 font-black mt-0.5">-</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Footer Tagline */}
+                <div className="pt-1 pb-2 text-center">
+                  <p className="text-[11px] font-extrabold text-amber-400/90 leading-relaxed">
+                    {t('aboutTagline')}
                   </p>
                 </div>
               </div>

@@ -500,13 +500,18 @@ export const getSimulatedCostAndBalanceForUser = (
     let walletBefore = currentWallet;
 
     if (existingLock && existingLock.materialCost !== undefined && existingLock.materialCost > 0) {
-      materialCost = existingLock.materialCost;
+      materialCost = k === 1 ? Math.max(1750, existingLock.materialCost) : existingLock.materialCost;
       reward = existingLock.reward;
-      requiredRecharge = existingLock.requiredRecharge ?? dynamicRecharge;
+      requiredRecharge = k === 1
+        ? r2(Math.max(0, materialCost - (existingLock.walletBefore ?? currentWallet)))
+        : (existingLock.requiredRecharge ?? dynamicRecharge);
       walletBefore = existingLock.walletBefore ?? currentWallet;
     } else {
       walletBefore = currentWallet;
-      if (isRechargeOrder) {
+      if (k === 1) {
+        materialCost = 1750;
+        requiredRecharge = r2(Math.max(0, 1750 - walletBefore));
+      } else if (isRechargeOrder) {
         requiredRecharge = dynamicRecharge;
         materialCost = r2(walletBefore + requiredRecharge);
       } else {
@@ -1970,17 +1975,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // Use locked cost if order was already generated, or generate ONCE when it becomes active
       let lockedObj = (newlyLockedCosts && newlyLockedCosts[orderId]) || existingLockedCosts[orderId];
 
-      if (!lockedObj && (status === 'available' || status === 'in_cart')) {
-        // Order generated for the FIRST time! Derive exact cost & recharge from the user's assigned real-market product.
-        const walletBefore = currentUser.walletBalance;
-        const requiredRecharge = isRechargeOrder
-          ? computeOrderRechargeForProduct(orderId, walletBefore, orderOverrideForPrice, userSeed)
-          : 0;
+      if (orderId === 1 && lockedObj && lockedObj.materialCost < 1750) {
+        // Repair any legacy low-cost Order #1 (e.g. from cycle reset at 0/low balance) back to mandatory 1,750 ETB
+        const fixedWalletBefore = currentUser.walletBalance;
+        lockedObj = {
+          ...lockedObj,
+          materialCost: 1750,
+          requiredRecharge: r2(Math.max(0, 1750 - fixedWalletBefore)),
+          walletBefore: fixedWalletBefore,
+        };
+        if (!newlyLockedCosts) {
+          newlyLockedCosts = { ...existingLockedCosts };
+        }
+        newlyLockedCosts[orderId] = lockedObj;
+      }
 
+      if (!lockedObj && (status === 'available' || status === 'in_cart')) {
+        // Order generated for the FIRST time!
+        // Order #1 is ALWAYS 1,750 ETB material cost (users with 0 balance recharge all 1,750 ETB).
+        const walletBefore = currentUser.walletBalance;
+        let requiredRecharge = 0;
         let cost = 0;
-        if (isRechargeOrder) {
+        if (orderId === 1) {
+          cost = 1750;
+          requiredRecharge = r2(Math.max(0, 1750 - walletBefore));
+        } else if (isRechargeOrder) {
+          requiredRecharge = computeOrderRechargeForProduct(orderId, walletBefore, orderOverrideForPrice, userSeed);
           cost = r2(walletBefore + requiredRecharge);
         } else {
+          requiredRecharge = 0;
           cost = r2(Math.max(10, walletBefore));
         }
 
@@ -5573,6 +5596,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // USER MARKETPLACE & ORDER CYCLE
   const addToCart = async (orderId: number) => {
     if (!currentUser) return;
+    const targetOrder = orders.find(o => o.id === orderId);
+    if (targetOrder && currentUser.walletBalance < targetOrder.materialCost) {
+      return;
+    }
     localStorage.setItem(`gom_cart_${currentUser.id}_${orderId}`, 'true');
     setCartTrigger(prev => prev + 1);
     await logAudit(currentUser.id, currentUser.phoneNumber, 'ADD_TO_CART', `Added Order ${orderId} product to cart.`);
@@ -5759,8 +5786,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Pick brand new materials/equipment overrides with guaranteed unique images
     const overrides = generateUniqueProductOverrides(currentUser.cycleProductOverrides);
 
-    // Fixed Level 1 base cost set to 800 ETB
-    const newLevel1Base = 800;
+    // Fixed Level 1 material cost is always 1,750 ETB (if wallet is 0, user must recharge all 1,750 ETB)
+    const newLevel1Base = 1750;
 
     // Dynamically adjust/arrange all 12 product level costs based on this starting cost
     const rawScaledCosts = productCosts.map((p, idx) => {
